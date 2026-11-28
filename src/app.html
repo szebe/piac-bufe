@@ -351,6 +351,10 @@ body.wide #app{max-width:1400px}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
 .pitem{display:flex;flex-direction:column;align-items:flex-start;gap:0;text-align:left;min-height:54px;padding:7px 10px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);line-height:1.2}
 .pitem.on{border:2px solid var(--accent);background:var(--accent-soft)}
+.pitem.c-sajt{background:#FFF3C2;border-color:#E8C653;color:#4A3B00}
+.pitem.c-gomba{background:#ECEBE7;border-color:#BCB8AF;color:#33312C}
+.pitem.c-hus{background:#FBDCCB;border-color:#E3895E;color:#5A2410}
+.pitem.c-sajt.on,.pitem.c-gomba.on,.pitem.c-hus.on{border:3px solid var(--accent);box-shadow:0 0 0 2px #fff inset}
 .pitem.off{opacity:.55;border-style:dashed}
 .pchips{display:flex;flex-wrap:wrap;gap:6px}
 .srctag{display:inline-block;border-radius:6px;padding:2px 8px;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;align-self:center}
@@ -643,6 +647,9 @@ function bonView(){ const c = prnCfg(), nat = !!PRN(), on = prnDev(), adm = isAd
   </div>`; }
 
 /* ---------- pultos rendelésfelvétel ---------- */
+// pultos tételgombok: sorrend, rövid név és szín (a webes oldalon és a bonon a teljes név marad)
+const PULT_BTN = { ms: {n: "Sajtos", c: "sajt", o: 1}, mg: {n: "Gombás", c: "gomba", o: 2}, mh: {n: "Húsos krémes", c: "hus", o: 3} };
+const pultOrd = m => (PULT_BTN[m.id] || {}).o || 100 + MENU.indexOf(m);
 const pultS = () => S.pult || (S.pult = {cart: [], cur: null, sel: null, qty: 1, eat: null, name: "", sending: false});
 const pultNm = (it, s) => it.nameVar !== undefined ? it.vars.find(x => x.k === s.v).n + it.nameVar : it.name;
 function pultNo(){ const used = new Set((S.web || []).map(o => String(o.no))); let n = "";
@@ -670,9 +677,9 @@ function pultCfg(){ const Q = pultS(), it = MENU.find(m => m.id === Q.cur); if(!
 function pultView(){ const Q = pultS(), so = (S.pub || {}).soldOut || {};
   const tot = Q.cart.reduce((a, r) => a + r.unit * r.qty, 0), qn = Q.cart.reduce((a, r) => a + r.qty, 0);
   const cats = [...new Set(MENU.map(m => m.cat))];
-  const grid = cats.map(c => `<div style="display:flex;flex-direction:column;gap:6px"><span class="label">${esc(c)}</span><div class="pgrid">${MENU.filter(m => m.cat === c).map(m => {
+  const grid = cats.map(c => `<div style="display:flex;flex-direction:column;gap:6px"><span class="label">${esc(c)}</span><div class="pgrid">${MENU.filter(m => m.cat === c).sort((a, b) => pultOrd(a) - pultOrd(b)).map(m => { const pb = PULT_BTN[m.id] || {};
       const p = m.price != null ? ft(m.price) : ft(Math.min(...m.vars.map(v => v.p))) + (new Set(m.vars.map(v => v.p)).size > 1 ? "-tól" : "");
-      return `<button class="pitem ${Q.cur === m.id ? "on" : ""} ${so[m.id] ? "off" : ""}" data-act="pultPick" data-id="${esc(m.id)}"><b>${esc(m.name)}</b><span class="small">${so[m.id] ? "elfogyott" : p}</span></button>`; }).join("")}</div></div>`).join("");
+      return `<button class="pitem ${pb.c ? "c-" + pb.c : ""} ${Q.cur === m.id ? "on" : ""} ${so[m.id] ? "off" : ""}" data-act="pultPick" data-id="${esc(m.id)}" aria-label="${esc(m.name)}"><b>${esc(pb.n || m.name)}</b><span class="small">${so[m.id] ? "elfogyott" : p}</span></button>`; }).join("")}</div></div>`).join("");
   const prnLine = prnOn() ? "Ez a tablet nyomtatja a bont." : (S.cfg.printer || {}).host ? "A bont a nyomtatásra beállított tablet nyomtatja." : "Még nincs beállítva bonnyomtató (Több → Konyhai bonnyomtató).";
   const cart = `<section class="card pcart" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Pultos rendelés</h3>
     ${Q.cart.length ? `<div>${Q.cart.map((r, i) => `<div class="li" style="align-items:flex-start"><span class="grow"><b>${r.qty}× ${esc(r.name)}</b>${r.opts.length ? `<br><span class="small muted">${esc(r.opts.join(", "))}</span>` : ""}</span><span style="white-space:nowrap">${ft(r.unit * r.qty)}</span><button class="btn sm ghost" data-act="pultDel" data-i="${i}" aria-label="${esc(r.name)} törlése">✕</button></div>`).join("")}</div>` : `<div class="empty">Koppints egy ételre vagy italra.</div>`}
