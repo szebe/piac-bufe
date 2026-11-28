@@ -144,6 +144,7 @@ async function signUp(email, password){ const r = await fetch(`${AUTH}/identityt
   ok(await p2.evaluate(() => !isAdmin()), "Böbe is not admin");
   await p.evaluate(async () => { const it = S.items.find(i => i.id === "i1"); await write("items/i1", r => r.update({stock: 9})); });
   await p2.waitForTimeout(1500); ok(await p2.evaluate(() => S.items.find(i => i.id === "i1").stock === 9), "realtime sync to second device");
+  const ents = s => !s ? [] : s.p ? Object.values(s.p).filter(Boolean) : (s.entries || []);
   // műszak: két telefon egyszerre ír ugyanarra a napra – egyik sem törli a másikét
   if(await p2.$("#pinA")){ await p2.fill("#pinA", "1111"); await p2.fill("#pinB", "1111"); await p2.click("[data-act=pinCreate]"); await p2.waitForTimeout(1200); }
   ok(await p2.evaluate(() => S.me === "b"), "Böbe logged in on second device: " + await p2.evaluate(() => S.me));
@@ -151,12 +152,36 @@ async function signUp(email, password){ const r = await fetch(`${AUTH}/identityt
   await p.evaluate(d => setShift(d, [{staffId: "tamas", start: "06:00", end: "11:30"}]), SD);
   await p2.evaluate(d => { delete S.shifts[d]; return setShift(d, [{staffId: "b", start: "07:00", end: "11:30"}]); }, SD);
   await p.waitForTimeout(1500);
-  let sh = await get("shifts/" + SD); ok(sh && sh.entries.length === 2 && sh.entries.some(e => e.staffId === "tamas") && sh.entries.some(e => e.staffId === "b"), "shift: concurrent edits merged, nothing lost: " + JSON.stringify(sh && sh.entries));
+  let sh = await get("shifts/" + SD); ok(ents(sh).length === 2 && ents(sh).some(e => e.staffId === "tamas") && ents(sh).some(e => e.staffId === "b"), "shift: concurrent edits merged, nothing lost: " + JSON.stringify(ents(sh)));
   ok(await p.evaluate(d => shiftOf(d).length === 2, SD) && await p2.evaluate(d => shiftOf(d).length === 2, SD), "shift: both devices see both entries");
   await p.evaluate(d => setShift(d, shiftOf(d).filter(e => e.staffId !== "tamas")), SD); await p.waitForTimeout(1200);
-  sh = await get("shifts/" + SD); ok(sh && sh.entries.length === 1 && sh.entries[0].staffId === "b", "shift: delete removes only that person");
+  sh = await get("shifts/" + SD); ok(ents(sh).length === 1 && ents(sh)[0].staffId === "b", "shift: delete removes only that person");
   await p2.evaluate(d => { S.shifts[d] = {date: d, entries: []}; return setShift(d, [{staffId: "erika", start: "08:00", end: "11:00"}]); }, SD); await p.waitForTimeout(1200);
-  sh = await get("shifts/" + SD); ok(sh && sh.entries.length === 2 && sh.entries.some(e => e.staffId === "b"), "shift: stale device does not wipe others: " + JSON.stringify(sh && sh.entries));
+  sh = await get("shifts/" + SD); ok(ents(sh).length === 2 && ents(sh).some(e => e.staffId === "b"), "shift: stale device does not wipe others: " + JSON.stringify(ents(sh)));
+  // műszak: valóban egyszerre mentő két telefon (régen itt veszett el az egyik beírás)
+  { let lost = 0;
+    for(let i = 0; i < 6; i++){ const D = await p.evaluate(k => ymd(addDays(new Date(), 10 + k)), i);
+      await Promise.all([p.evaluate(d => setShift(d, [{staffId: "tamas", start: "06:00", end: "11:30"}]), D), p2.evaluate(d => setShift(d, [{staffId: "b", start: "07:00", end: "11:30"}]), D)]);
+      await p.waitForTimeout(700); if(ents(await get("shifts/" + D)).length !== 2) lost++; }
+    ok(lost === 0, "shift: truly simultaneous saves keep both entries (" + lost + "/6 lost)"); }
+  // műszak: net nélküli telefon visszakapcsoláskor nem írja felül a közben mentett beírást
+  { const DO = await p.evaluate(() => ymd(addDays(new Date(), 30)));
+    await p.evaluate(d => setShift(d, [{staffId: "c", start: "06:00", end: "09:00"}]), DO); await p.waitForTimeout(1500);
+    await p2.context().setOffline(true); await p2.waitForTimeout(500);
+    const offRes = await p2.evaluate(d => setShift(d, [...shiftOf(d), {staffId: "b", start: "07:00", end: "11:30"}]), DO);
+    ok(offRes === false, "shift: offline save reports offline");
+    await p.evaluate(d => setShift(d, [...shiftOf(d), {staffId: "tamas", start: "06:00", end: "11:30"}]), DO); await p.waitForTimeout(1500);
+    await p2.context().setOffline(false); await p2.waitForTimeout(6000);
+    const so = ents(await get("shifts/" + DO)).map(e => e.staffId).sort().join(",");
+    ok(so === "b,c,tamas", "shift: offline device does not overwrite others after reconnect: " + so); }
+  // műszak: régi formátumú (entries tömbös) nap átállítása az első mentéskor, semmi nem vész el
+  { const DL = await p.evaluate(() => ymd(addDays(new Date(), 40)));
+    await put("shifts/" + DL, {date: DL, entries: [{staffId: "c", start: "06:00", end: "09:00"}, {staffId: "b", start: "07:00", end: "11:00"}], by: "tamas", at: Date.now()});
+    await p.waitForTimeout(1500);
+    ok(await p.evaluate(d => shiftOf(d).length === 2, DL), "shift: legacy day readable");
+    await p.evaluate(d => setShift(d, [...shiftOf(d).filter(e => e.staffId !== "b"), {staffId: "tamas", start: "06:00", end: "11:30"}]), DL); await p.waitForTimeout(1500);
+    const sl = await get("shifts/" + DL), ids = ents(sl).map(e => e.staffId).sort().join(",");
+    ok(ids === "c,tamas" && !("entries" in sl), "shift: legacy day migrated, delete + add applied: " + ids + " " + JSON.stringify(sl).slice(0, 200)); }
   await p.screenshot({path: path.join(__dirname, "e2e.png")});
   ok(errs.length === 0, "no page errors " + errs.join(" | "));
   await b.close(); srv.close();

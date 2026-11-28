@@ -80,7 +80,8 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
   - A holnapi rendelés akkor is mentődik, ha aznap nem jött pékáru.
 - **Műszak:**
   - Napi dokumentum: `shifts/<dátum>`.
-  - Mentéskor **csak a változás** kerül a szerveren lévő listára (tranzakció, `shiftDiff`/`shiftApply`), így két telefon nem törli egymás beírását.
+  - Mentéskor **személyenként** kerül a szerverre: `shifts/<dátum>.p.<staffId> = {staffId,start,end}` (set merge, törlés `FieldValue.delete()`). Így két egyszerre mentő telefon, és a net nélkül mentő telefon sem írja felül a másik beírását (2026-11-28 javítva; előtte a teljes lista visszaírása miatt elveszhetett beírás).
+  - Régi formátum: `entries` tömb. Olvasáskor `shiftEntries()` mindkettőt kezeli; az első mentés átállítja a napot `p`-re és törli az `entries`-t.
   - A fel nem töltött napnál ⏳ jelzés látszik.
 - **Olvasó nézet, Főoldal:** heti forgalom hétfőtől vasárnapig, a mai nap kiemelt. Lapozás ujjkövető animációval és nyilakkal, pöttyjelző.
 - **Online rendelés (`weborders`):**

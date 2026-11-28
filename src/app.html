@@ -696,7 +696,7 @@ function fbAdapter(fs){
     collection: p => fs.collection(p),
     // tranzakció útvonallal (a konyhai bon „lefoglalásához”, hogy két tablet ne nyomtassa ugyanazt)
     tx: typeof fs.runTransaction !== "function" ? null : fn => fs.runTransaction(t => fn({ get: p => t.get(fs.doc(p)), update: (p, d) => t.update(fs.doc(p), d), set: (p, d) => t.set(fs.doc(p), d) })),
-    doc: p => { const r = fs.doc(p); return { id:r.id, path:r.path, get:()=>r.get(), set:d=>r.set(d), delete:()=>r.delete(), onSnapshot:(a,b)=>r.onSnapshot(a,b),
+    doc: p => { const r = fs.doc(p); return { id:r.id, path:r.path, get:(o)=>r.get(o), set:d=>r.set(d), merge:d=>r.set(d, {merge:true}), delete:()=>r.delete(), onSnapshot:(a,b)=>r.onSnapshot(a,b),
       update:d=>{ const a = flat(d, [], []); return a.length ? r.update(...a) : Promise.resolve(); } }; }
   };
 }
@@ -904,7 +904,9 @@ function renderAlarm(){
 }
 
 /* ---------- derived ---------- */
-function shiftOf(date){ return (S.shifts[date] && S.shifts[date].entries) || []; }
+// műszak-dokumentum: új formátum p = {staffId: {staffId,start,end}} (személyenként mentve, nem ütközik); régi: entries tömb
+function shiftEntries(d){ if(!d) return []; if(d.p) return Object.values(d.p).filter(e => e && e.staffId).sort((a,b)=> a.start<b.start?-1:a.start>b.start?1:0); return d.entries || []; }
+function shiftOf(date){ return shiftEntries(S.shifts[date]); }
 function bonusOf(ds){ const wd = parseYmd(ds).getDay(), n = shiftOf(ds).length; let b = 0; if((wd === 5 || wd === 6 || wd === 0) && n >= 1 && n <= 2) b += 1; if(wd === 6 || wd === 0) b += 1; return b; }
 const bonusTag = ds => { const b = bonusOf(ds); return b ? ` <span class="bon" title="Plusz fizetett óra">+${b}</span>` : ""; };
 function hoursOf(e){ const t = s => (+s.slice(0,2)) + (+s.slice(3,5))/60; return Math.max(0, t(e.end) - t(e.start)); }
@@ -2335,25 +2337,32 @@ function shiftApply(base, diff){
   return r.sort((a,b)=> a.start<b.start?-1:a.start>b.start?1:0);
 }
 async function setShift(date, entries){
-  const before = shiftOf(date), diff = shiftDiff(before, entries);
-  S.shifts[date] = {date, entries, ...by()}; render();
+  const prevDoc = S.shifts[date], before = shiftOf(date), diff = shiftDiff(before, entries);
+  const clean = e => ({staffId: e.staffId, start: e.start, end: e.end});
+  const pm = {}; entries.forEach(e => { pm[e.staffId] = clean(e); });
+  S.shifts[date] = {date, p: pm, ...by()}; render();
   if(isReadonly()) return toast("Csak olvasási jogod van.");
   const ref = db.doc("shifts/"+date);
+  const FV = BACKEND==="fb" && window.firebase && firebase.firestore && firebase.firestore.FieldValue;
   let online = true;
-  try{
-    if(BACKEND==="fb" && db.runTransaction){
-      await db.runTransaction(async t => { const sn = await t.get(ref); const cur = sn.exists ? (sn.data().entries||[]) : []; t.set(ref, {date, entries: shiftApply(cur, diff), ...by()}); });
-    } else {
-      await write("shifts/"+date, async r => { const sn = await r.get(); const cur = sn.exists ? (sn.data().entries||[]) : []; await r.set({date, entries: shiftApply(cur, diff), ...by()}); });
+  if(FV && ref.merge){
+    // csak a megváltozott személyek kerülnek a szerverre (p.<staffId>), így két telefon – vagy egy net nélküli – nem törli egymás beírását
+    const patch = {}, legacy = prevDoc && !prevDoc.p && (prevDoc.entries||[]).length;
+    if(legacy) prevDoc.entries.forEach(e => { if(!diff.removed.includes(e.staffId)) patch[e.staffId] = clean(e); });
+    diff.upserts.forEach(u => { patch[u.staffId] = clean(u); });
+    diff.removed.forEach(id => { patch[id] = FV.delete(); });
+    const data = {date, p: patch, ...by()}; if(prevDoc && !prevDoc.p && prevDoc.entries) data.entries = FV.delete();
+    const w = ref.merge(data);
+    const res = await Promise.race([w.then(() => "ok", e => e), new Promise(r => setTimeout(() => r("lassu"), 5000))]);
+    if(res !== "ok"){
+      const c = res && res.code;
+      if(c === "permission-denied"){ toast("Nincs jogosultság menteni. Jelentkezz be újra."); throw res; }
+      online = false; // a Firestore a telefonon tartja, és net esetén feltölti – csak a változást, így nem ír felül mást
+      toast("Nincs internet – a műszak a telefonon elmentve, és feltöltődik, amint lesz kapcsolat.");
     }
-  }catch(e){
-    const c = e && e.code;
-    if(c === "permission-denied"){ toast("Nincs jogosultság menteni. Jelentkezz be újra."); throw e; }
-    // nincs kapcsolat: elmentjük a telefonon, a Firestore feltölti, amint lesz net
-    online = false;
-    try{ const sn = await ref.get({source:"cache"}); const cur = sn && sn.exists ? (sn.data().entries||[]) : before; ref.set({date, entries: shiftApply(cur, diff), ...by()}).catch(()=>{}); }
-    catch(e2){ ref.set({date, entries, ...by()}).catch(()=>{}); }
-    toast("Nincs internet – a műszak a telefonon elmentve, és feltöltődik, amint lesz kapcsolat.");
+  } else {
+    try{ await write("shifts/"+date, async r => { const sn = await r.get(); const cur = sn.exists ? shiftEntries(sn.data()) : []; await r.set({date, entries: shiftApply(cur, diff), ...by()}); }); }
+    catch(e){ if(e && e.code === "permission-denied") throw e; online = false; }
   }
   try{ await db.collection("shiftlog").add({date, before, after:entries, ...by()}); }catch(e){}
   return online;
@@ -2605,7 +2614,7 @@ function wire(){
   const cutoff = ymd(addDays(new Date(), -120));
   db.collection("shifts").where("date",">=",cutoff).onSnapshot({includeMetadataChanges:true}, q => {
     S.shiftPending = new Set(q.docs.filter(x => x.metadata && x.metadata.hasPendingWrites).map(x => (x.data()||{}).date || x.id));
-    if(!firstShift){ q.docChanges().forEach(ch => { const d = ch.doc.data(); if(!d || ch.type==="removed" || d.by===S.me) return; const prev = S.shifts[d.date]; const was = (prev&&prev.entries||[]).filter(e=>e.staffId===S.me), now = (d.entries||[]).filter(e=>e.staffId===S.me); if(JSON.stringify(was)!==JSON.stringify(now)) S.notices.push(`${staffName(d.by)} módosította a műszakodat: ${fmtDay(d.date)} ${now.map(e=>e.start+"–"+e.end).join(", ")||"(törölve)"}`); }); }
+    if(!firstShift){ q.docChanges().forEach(ch => { const d = ch.doc.data(); if(!d || ch.type==="removed" || d.by===S.me) return; const prev = S.shifts[d.date]; const was = shiftEntries(prev).filter(e=>e.staffId===S.me), now = shiftEntries(d).filter(e=>e.staffId===S.me); if(JSON.stringify(was)!==JSON.stringify(now)) S.notices.push(`${staffName(d.by)} módosította a műszakodat: ${fmtDay(d.date)} ${now.map(e=>e.start+"–"+e.end).join(", ")||"(törölve)"}`); }); }
     firstShift = false; const m = {}; q.docs.forEach(x => { const d = x.data(); m[d.date||x.id] = d; }); S.shifts = m; render(); }, err);
   db.collection("cash").orderBy("date","desc").limit(400).onSnapshot({includeMetadataChanges:true}, q => { S.cash = q.docs.map(x=>x.data()); S.cashLoaded = !q.metadata || !q.metadata.fromCache || S.cashLoaded; alarmTick(); render(); }, err);
   db.collection("temps").orderBy("date","desc").limit(62).onSnapshot(q => { S.temps = q.docs.map(x=>x.data()); render(); }, err);
