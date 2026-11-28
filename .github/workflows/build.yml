@@ -56,9 +56,16 @@ jobs:
         env:
           BUFE_KS_PASS: ${{ secrets.BUFE_KS_PASS }}
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
-      - run: cp android/app/build/outputs/apk/release/app-release.apk PiacBufe.apk
+      - name: APK titkosítása (nyilvánosan csak titkosítva kerül fel)
+        env:
+          APK_KEY: ${{ secrets.APK_KEY }}
+        run: |
+          mkdir -p apk-out
+          if [ -n "$APK_KEY" ]; then node tools/apk-encrypt.js android/app/build/outputs/apk/release/app-release.apk apk-out
+          else echo "::warning::Hiányzik az APK_KEY secret – most nem kerül fel letölthető app. Kulcs: az appban Több → Android app letöltése (admin)."; fi
+          rm -f android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
-        with: { name: PiacBufe-apk, path: PiacBufe.apk }
+        with: { name: PiacBufe-apk, path: apk-out/, if-no-files-found: ignore, retention-days: 7 }
 
   web:
     name: Web + APK download page (GitHub Pages)
@@ -74,6 +81,7 @@ jobs:
       - run: npm ci
       - run: python3 build.py
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with: { name: PiacBufe-apk, path: www }
       - name: Assemble site (root = rendelőoldal, /app = munkatársi app)
         run: |
@@ -82,9 +90,10 @@ jobs:
           cp www/rendeles.html site/index.html
           cp www/rendeles.html site/rendeles.html
           cp www/firebase-app-compat.js www/firebase-firestore-compat.js www/firebase-config.js www/qrcode.js www/icon-192.png www/apple-touch-icon.png site/
-          sed 's#href="./"#href="../app/"#; s#href="icon-192.png"#href="../icon-192.png"#; s#href="PiacBufe.apk"#href="../app/PiacBufe.apk"#' download.html > site/letoltes/index.html
+          rm -f site/app/PiacBufe.apk
+          sed 's#href="./"#href="../app/"#; s#href="icon-192.png"#href="../icon-192.png"#' download.html > site/letoltes/index.html
           cp site/letoltes/index.html site/app/letoltes.html
-          sed 's#href="./"#href="app/"#; s#href="PiacBufe.apk"#href="app/PiacBufe.apk"#' download.html > site/letoltes.html
+          sed 's#href="./"#href="app/"#' download.html > site/letoltes.html
           echo "piacbufe83.hu" > site/CNAME
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
