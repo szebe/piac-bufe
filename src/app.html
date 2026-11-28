@@ -2364,7 +2364,8 @@ async function setShift(date, entries){
     try{ await write("shifts/"+date, async r => { const sn = await r.get(); const cur = sn.exists ? shiftEntries(sn.data()) : []; await r.set({date, entries: shiftApply(cur, diff), ...by()}); }); }
     catch(e){ if(e && e.code === "permission-denied") throw e; online = false; }
   }
-  try{ await db.collection("shiftlog").add({date, before, after:entries, ...by()}); }catch(e){}
+  // napló: nem várunk rá (net nélkül csak akkor érne véget, amikor újra van kapcsolat)
+  try{ db.collection("shiftlog").add({date, before, after:entries, ...by()}).catch(()=>{}); }catch(e){}
   return online;
 }
 async function addMove(m){ try{ await db.collection("moves").add({...m, ...by()}); }catch(e){} }
