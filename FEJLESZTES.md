@@ -55,7 +55,7 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
   A mock rögzített dátuma: 2026-10-30, péntek. Belépés: `#lgPw` = `titok`, majd `pickMe`.
 - Szintaxis-ellenőrzés: a `www/index.html` legnagyobb `<script>` blokkja → `node --check`.
 - Playwright: az `aria-disabled` gombokra `{force:true}` kell.
-- Időzítő: `test/t71.js`.
+- Időzítő: `test/t71.js`. Rendelés-hang: `test/t72.js`.
 - Pultos rendelés + bon: `test/t70.js` (álnyomtató: `window.__bonPrinter`).
 - A nem-main ágakon a CI le is fordítja az androidos appot (debug), így a natív hiba még kiadás előtt kiderül.
 
@@ -104,6 +104,7 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
   - Pultos rendelés: Rendelés → Online rendelések → „＋ Pultos rendelés”. A `weborders`-be kerül `src:"pult"`, `status:"accepted"`, telefonszám nélkül, és a táblán a Készül oszlopban jelenik meg.
   - Bon mindig kimegy elfogadott rendelésnél (pult, online, pótrendelés). A nyomtató-tablet „lefoglalja” (`bonAt`/`bonBy`, tranzakció), így két tabletről sem jön ki duplán. Hibánál `bonErr`, a kártyán „Bon nem jött ki” jelzés és „Bon nyomtatása” gomb.
   - A bonon nincs ár, felirata: „KONYHAI BON – NEM NYUGTA”.
+- **Új online rendelés hangja:** marimba (~2,7 mp, `ORD_SND` az app.html-ben), rendelésenként **egyszer** szól (pótrendelésnél is), nem ismétlődik 5 percenként. A rendelés-ablak („Megnyitom”) a régi. A többi emlékeztető hangja (háromhangú `beep()`) változatlan. Csak nyitott appnál szól (nincs push). Teszt: `test/t72.js`.
 - **Időzítő a Főoldalon:** a Főoldal tetején, a régi fagyasztó helyén. 1 perc / 1,5 perc / 2 perc / +1 perc (futás közben hozzáad, állásból 1 percet indít). Eszközönként működik (`localStorage pb.tmrEnd`), újratöltés után is fut. Lejáratkor **egyszer** szól a saját hang (2 × 4 pittyenés, ~1,9 mp; `TMR_SND` az app.html-ben, ugyanez `android/app/src/main/res/raw/idozito_pittyeges.mp3`), nem kell leállítani: a „Lejárt!” 15 mp után magától eltűnik. Telefonos értesítés saját csatornán (`idozito`, ugyanezzel a hanggal, azonosító 9001). Ha az app előtérben van, az értesítést lemondja és az app szól, így nem szól kétszer. Futás közben nincs automatikus app-frissítés. A fagyasztó a Főoldal legalján. Teszt: `test/t71.js`.
 - **Megjelenés:**
   - Ikon fekete háttérrel, nagy logóval (`resources/logo-hires.png`).
