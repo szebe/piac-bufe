@@ -348,8 +348,8 @@ body.wide #app{max-width:1400px}
 @keyframes tmrPulse{50%{background:#FBE3DE}}
 @media (prefers-reduced-motion:reduce){.tmrbox.ring{animation:none}}
 @media (min-width:900px){ body.wide .pultgrid{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr)} body.wide .pcart{position:sticky;top:10px} }
-.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.pitem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:68px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
+.pitem{display:flex;flex-direction:column;align-items:flex-start;gap:0;text-align:left;min-height:54px;padding:7px 10px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);line-height:1.2}
 .pitem.on{border:2px solid var(--accent);background:var(--accent-soft)}
 .pitem.off{opacity:.55;border-style:dashed}
 .pchips{display:flex;flex-wrap:wrap;gap:6px}
@@ -362,7 +362,13 @@ body.wide #app{max-width:1400px}
 @keyframes pshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @keyframes pflash{0%,100%{background:var(--surface);color:var(--fg)}50%{background:var(--danger);color:#fff}}
 @media (prefers-reduced-motion:reduce){.pneed,.pneed .seg button.pflash{animation:none}}
-.pchip{border-radius:999px;padding:0 14px;min-height:42px;font-size:.92rem;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.pchip{border-radius:999px;padding:0 11px;min-height:38px;font-size:.88rem;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--fg);white-space:nowrap}
+.pchip.hot.on{background:#FBE3DE;border-color:var(--danger);color:var(--danger)}
+.pcfg{display:flex;flex-direction:column;gap:7px;border:2px solid var(--accent);padding:10px 12px}
+.prow{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.plab{flex:0 0 58px;font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);padding-top:11px}
+.pnote{flex:1 1 140px;min-width:120px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;background:var(--surface);color:var(--fg)}
+.wbbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .pchip.no.on{background:var(--danger);border-color:var(--danger);text-decoration:line-through}
 .wbcol{background:var(--surface2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:10px}
@@ -643,20 +649,24 @@ function pultNo(){ const used = new Set((S.web || []).map(o => String(o.no))); l
   for(let i = 0; i < 60; i++){ n = String(100 + Math.floor(Math.random()*900)); if(!used.has(n)) break; } return n; }
 function pultCfg(){ const Q = pultS(), it = MENU.find(m => m.id === Q.cur); if(!it) return ""; const s = Q.sel;
   const chip = (act, k, on, label) => `<button class="pchip ${on ? "on" : ""} ${act === "pultWo" ? "no" : ""}" aria-pressed="${on}" data-act="${act}" data-k="${esc(k)}">${esc(label)}</button>`;
-  const row = (t, inner) => `<div style="display:flex;flex-direction:column;gap:5px"><span class="label">${esc(t)}</span><div class="pchips">${inner}</div></div>`;
+  const row = (t, inner) => `<div class="prow"><span class="plab">${esc(t)}</span><div class="pchips">${inner}</div></div>`;
+  const pp = p => p ? " +" + p : "";
   let h = "";
-  if(it.vars) h += row(it.varTitle || "Fajta", it.vars.map(v => chip("pultVar", v.k, s.v === v.k, v.n + (it.vars.some(x => x.p !== v.p) ? " · " + ft(v.p) : ""))).join(""));
-  if(it.sauce) h += row("Szósz", ["Ketchup","Mustár","Majonéz"].map(x => chip("pultSauce", x, !!s.sauces[x], x)).join(""));
-  if(it.cheese) h += row("Sajt", it.cheese.map(c => chip("pultCheese", c.k, s.cheese === c.k, c.n + (c.p ? " +" + ft(c.p) : ""))).join(""));
-  if(it.extras && it.extras.length) h += row("Extra", it.extras.map(e => chip("pultExtra", e.k, !!s.extras[e.k], e.n + " +" + ft(e.p))).join(""));
-  if(it.ingr) h += row("Nélküle", it.ingr.map(x => chip("pultWo", x, !!s.without[x], x)).join(""));
-  if(it.hot) h += row("Csípősség", HOT.map((x, i) => chip("pultHot", i, s.hot === i, x)).join(""));
+  if(it.vars) h += row(it.varTitle === "Fajta" || !it.varTitle ? "Fajta" : "Milyen", it.vars.map(v => chip("pultVar", v.k, s.v === v.k, v.n + (it.vars.some(x => x.p !== v.p) ? " " + v.p : ""))).join(""));
+  // szósz, sajt, extrák egy sorban („Kér”), a „nélküle” piros, a csípősség egy gomb: koppintásonként erősebb
+  const want = [];
+  if(it.sauce) ["Ketchup","Mustár","Majonéz"].forEach(x => want.push(chip("pultSauce", x, !!s.sauces[x], x)));
+  if(it.cheese) it.cheese.filter(c => c.k !== "none").forEach(c => want.push(chip("pultCheese", s.cheese === c.k ? "none" : c.k, s.cheese === c.k, c.n + pp(c.p))));
+  (it.extras || []).forEach(e => want.push(chip("pultExtra", e.k, !!s.extras[e.k], e.n + pp(e.p))));
+  if(it.hot) want.push(`<button class="pchip hot ${s.hot ? "on" : ""}" data-act="pultHot" aria-label="Csípősség: ${esc(HOT[s.hot])} – koppints: erősebb">${s.hot ? "🌶".repeat(s.hot) + " " + esc(HOT[s.hot]) : "🌶 csíp?"}</button>`);
+  if(want.length) h += row("Kér", want.join(""));
+  if(it.ingr) h += row("Nélküle", it.ingr.map(x => chip("pultWo", x, !!s.without[x], x === "Vegyes vágott savanyúság" ? "Savanyúság" : x)).join(""));
   const u = unit(it, s);
-  return `<section class="card pcfg" style="display:flex;flex-direction:column;gap:10px;border:2px solid var(--accent)">
-    <div style="display:flex;align-items:baseline;gap:8px"><b class="grow" style="font-size:1.15rem">${esc(pultNm(it, s))}</b><b>${ft(u)}</b></div>${h}
-    <label class="field"><span>Megjegyzés (nem kötelező)</span><input id="pultNote" maxlength="80" autocomplete="off" data-f="pult.sel.note" value="${esc(s.note || "")}"></label>
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-act="pultQty" data-d="-1" aria-label="Eggyel kevesebb">−</button><b style="min-width:2ch;text-align:center;font-size:1.25rem">${Q.qty}</b><button class="btn ghost" data-act="pultQty" data-d="1" aria-label="Eggyel több">+</button>
-      <span class="grow"></span><button class="btn ghost" data-act="pultPickNo">Mégse</button><button class="btn pri" data-act="pultAdd">Hozzáad · ${ft(u * Q.qty)}</button></div></section>`; }
+  return `<section class="card pcfg">
+    <div style="display:flex;align-items:baseline;gap:8px"><b class="grow" style="font-size:1.05rem">${esc(pultNm(it, s))}</b><b>${ft(u)}</b></div>${h}
+    <div class="prow" style="align-items:center"><button class="btn sm ghost" data-act="pultQty" data-d="-1" aria-label="Eggyel kevesebb">−</button><b style="min-width:2ch;text-align:center;font-size:1.15rem">${Q.qty}</b><button class="btn sm ghost" data-act="pultQty" data-d="1" aria-label="Eggyel több">+</button>
+      <input id="pultNote" class="pnote" maxlength="80" autocomplete="off" placeholder="megjegyzés" aria-label="Megjegyzés (nem kötelező)" data-f="pult.sel.note" value="${esc(s.note || "")}">
+      <button class="btn sm ghost" data-act="pultPickNo">Mégse</button><button class="btn pri" data-act="pultAdd">Hozzáad · ${ft(u * Q.qty)}</button></div></section>`; }
 function pultView(){ const Q = pultS(), so = (S.pub || {}).soldOut || {};
   const tot = Q.cart.reduce((a, r) => a + r.unit * r.qty, 0), qn = Q.cart.reduce((a, r) => a + r.qty, 0);
   const cats = [...new Set(MENU.map(m => m.cat))];
@@ -672,7 +682,8 @@ function pultView(){ const Q = pultS(), so = (S.pub || {}).soldOut || {};
     <div>Összesen: <b>${ft(tot)}</b> · ${qn} tétel</div>
     <button class="btn pri" style="width:100%;min-height:56px;font-size:1.05rem" data-act="pultSend" ${Q.cart.length && !Q.sending ? "" : "disabled"}>${Q.sending ? "Mentés…" : "Rendelés felvétele"}</button>
     <div class="small muted">${prnLine}</div></section>`;
-  return header("Pultos rendelés") + `<div class="stack"><button class="btn ghost" style="align-self:flex-start" data-act="pultBack">‹ Rendelések tábla</button>
+  const me = meStaff();
+  return `<div class="stack"><div class="wbbar"><button class="btn ghost" data-act="pultBack">‹ Rendelések</button><b style="font-size:1.05rem">Új rendelés</b><span class="grow"></span>${me ? `<button class="who" data-act="switchMe" aria-label="Felhasználó váltása">${esc(me.name)} ▾</button>` : ""}</div>
     <div class="pultgrid"><div class="stack">${pultCfg()}${grid}</div><div>${cart}</div></div></div>`; }
 const LOY_N = 10, LOY_EXP = 183*86400000;
 const LOY_FOODS = [["mh","Húsos melegszendvics",950],["mg","Gombás melegszendvics",900],["ms","Sajtos melegszendvics",850],["hb-sima","Hamburger",1500],["hb-sajtos","Sajtos hamburger",1700],["hd","Hot dog",1200],["pv","Pár virsli",1400]].map(([k,n,p])=>({k,n,p}));
@@ -1006,7 +1017,7 @@ const IC = {
 /* ---------- render ---------- */
 function render(){
   if(dragState){ pendingRender = true; return; }
-  try{ syncHistory(); document.body.classList.toggle("ro", isReadonly()); document.body.classList.toggle("wide", S.tab==="order" && (S.sub==="web" || S.sub==="pult")); }catch(e){}
+  try{ syncHistory(); document.body.classList.toggle("ro", isReadonly()); document.body.classList.toggle("wide", S.tab==="order" && BACKEND==="fb" && !["pre","olog","loy"].includes(S.sub)); }catch(e){}
   const ae = document.activeElement, aid = ae && ae.tagName !== "SELECT" && ae.id, sel = ae && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null;
   const sy = window.scrollY;
   $("#app").innerHTML = view();
@@ -1080,7 +1091,7 @@ function view(){
   if(BACKEND==="fb" && needsPin(meStaff()) && !unlocked()){ S.pinFor = S.me; return pinView(); }
   if(S.inv) return invView();
   switch(S.tab){
-    case "order": return S.sub==="olog" ? orderLogView() : S.sub==="web" ? webView() : S.sub==="pult" ? pultView() : S.sub==="loy" ? loyView() : orderView();
+    case "order": return S.sub==="olog" ? orderLogView() : S.sub==="pult" ? pultView() : S.sub==="loy" ? loyView() : S.sub==="pre" || BACKEND!=="fb" ? orderView() : webView();
     case "shift": return shiftView();
     case "stock": return stockView();
     case "more": return moreView();
@@ -1161,11 +1172,16 @@ function webView(){ const ro = isReadonly(), W = S.web||[], pub = S.pub||{}, so 
   const col = (t, st, c) => { const os = W.filter(o => o.status === st && !(o.parent && W.some(p => p.id === o.parent))).sort((a,b) => st==="accepted" ? String(a.readyAt||placedHm(a)).localeCompare(String(b.readyAt||placedHm(b)), "hu", {numeric:true}) : a.at - b.at);
     return `<section class="wbcol"><h3><span aria-hidden="true" style="width:11px;height:11px;border-radius:99px;background:${c};display:inline-block"></span>${t} <span class="muted small">${os.length}</span></h3>${os.length ? os.map(webCard).join("") : `<div class="muted small" style="padding:14px 6px;text-align:center">Nincs itt rendelés.</div>`}</section>`; };
   const closed = W.filter(o => !o.parent && ["done","rejected","noshow","cancelled"].includes(o.status));
-  return header("Online rendelések") + `<div class="stack">
-    <button class="btn ghost" style="align-self:flex-start" data-act="webBack">‹ Előrendelések</button>
-    ${ro ? "" : `<section class="card" style="display:flex;flex-direction:column;gap:10px">
-      <div class="wbtop"><button class="btn pri" style="min-height:52px;font-size:1.05rem" data-act="pultOpen">＋ Pultos rendelés</button></div>
-      <div class="wbtop"><b class="grow">Online rendelés: ${pub.paused ? '<span style="color:var(--danger)">szünetel</span>' : '<span style="color:var(--accent)">fogadjuk</span>'}</b><button class="btn sm ${pub.paused?"pri":"ghost"}" data-act="webPause">${pub.paused ? "Újraindítom" : "Szüneteltetem"}</button><button class="btn sm ${pub.test?"warn":"ghost"}" data-act="webTest" aria-pressed="${!!pub.test}">Tesztüzem: ${pub.test ? "BE" : "ki"}</button><button class="btn sm ${pub.live?"pri":"warn"}" data-act="webLive" aria-pressed="${!!pub.live}">${pub.live ? "Élesben fut ✓" : "Még teszt – élesítés"}</button><button class="btn sm pri" data-act="loyOpen">★ Pecsét / jutalom</button><a class="btn sm ghost" href="https://piacbufe83.hu/" target="_blank" rel="noopener">Rendelőoldal ↗</a></div>
+  const soN = WEB_ITEMS.filter(([k]) => so[k]).length, me = meStaff();
+  const stTxt = pub.paused ? `<span style="color:var(--danger)">szünetel</span>` : `fogadjuk`;
+  return `<div class="stack">
+    <div class="wbbar">${ro ? "" : `<button class="btn pri" style="min-height:50px;font-size:1.05rem" data-act="pultOpen">＋ Új rendelés</button>`}
+      <button class="btn ghost" data-act="preOpen">Előrendelések</button>
+      ${ro ? "" : `<button class="btn ghost" data-act="loyOpen">★ Pecsét</button>
+      <button class="btn ${S.webCtl ? "pri" : "ghost"}" data-act="webCtl" aria-expanded="${!!S.webCtl}">Online: ${stTxt}${!pub.live || pub.test ? ` <span class="srctag pult" style="margin-left:4px">teszt</span>` : ""}${soN ? ` · ${soN} elfogyott` : ""} ${S.webCtl ? "▴" : "▾"}</button>`}
+      <span class="grow"></span>${isAdmin() ? '<span class="badge">admin</span>' : ro ? '<span class="badge">olvasó</span>' : ""}${me ? `<button class="who" data-act="switchMe" aria-label="Felhasználó váltása">${esc(me.name)} ▾</button>` : ""}</div>
+    ${ro || !S.webCtl ? "" : `<section class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="wbtop"><b class="grow">Online rendelés: ${pub.paused ? '<span style="color:var(--danger)">szünetel</span>' : '<span style="color:var(--accent)">fogadjuk</span>'}</b><button class="btn sm ${pub.paused?"pri":"ghost"}" data-act="webPause">${pub.paused ? "Újraindítom" : "Szüneteltetem"}</button><button class="btn sm ${pub.test?"warn":"ghost"}" data-act="webTest" aria-pressed="${!!pub.test}">Tesztüzem: ${pub.test ? "BE" : "ki"}</button><button class="btn sm ${pub.live?"pri":"warn"}" data-act="webLive" aria-pressed="${!!pub.live}">${pub.live ? "Élesben fut ✓" : "Még teszt – élesítés"}</button><a class="btn sm ghost" href="https://piacbufe83.hu/" target="_blank" rel="noopener">Rendelőoldal ↗</a></div>
       <div class="wbtop"><span class="small muted" style="font-weight:700">Elérhető most (koppints, ha elfogyott):</span>${WEB_ITEMS.map(([k,n]) => `<button class="wbchip ${so[k]?"off":""}" aria-pressed="${!!so[k]}" data-act="webSold" data-k="${k}">${so[k]?"Elfogyott: ":""}${esc(n)}</button>`).join("")}</div></section>`}
     <div class="wbgrid">${col("Új rendelések","new","#E8890C")}${col("Készül","accepted","var(--accent)")}${col("Kész – átvételre vár","ready","var(--fg)")}</div>
     ${closed.length ? `<section class="card"><b>Ma lezárt: ${closed.length}</b><div class="small muted">${closed.map(o => `#${esc(o.no)} ${esc(o.name)} – ${o.status==="done"?"átadva":o.status==="noshow"?"nem jött el":o.status==="cancelled"?"a vásárló törölte":"elutasítva"}`).join(" · ")}</div></section>` : ""}
@@ -1437,7 +1453,7 @@ function orderView(){
   const d = f.oDate || today();
   const closedWarn = isClosed(d) ? `<div class="note w">Ez a nap zárva (${esc(holidayName(d))}).</div>` : "";
   return header("Előrendelés") + `<div class="stack">
-    ${BACKEND==="fb" ? webEntry() : ""}
+    ${BACKEND==="fb" ? `<button class="btn ghost" style="align-self:flex-start" data-act="webBack">‹ Rendelések</button>` : ""}
     <section class="card">
       ${S.orderFormOpen ? `<h3>${S.f.oEditId?"Előrendelés módosítása":"Új előrendelés"}</h3>
       <div class="field"><span>Vevő neve *</span><input id="oName" data-f="f.oName" value="${esc(f.oName||"")}" autocomplete="off"></div>
@@ -1834,7 +1850,7 @@ function orderLogView(){
   const done = rows.filter(o=>o.status!=="lemondva").length, canc = rows.length - done;
   const who = (o) => { const doneAt = o.status==="lemondva" ? null : (o.doneAt || o.at); return `Felvette: ${esc(staffName(o.createdBy))}${o.createdAt?`, ${tsLabel(o.createdAt)}`:""} · ${o.status==="lemondva"?"Lemondta":"Elkészítette"}: ${esc(staffName(o.status==="lemondva"?o.by:(o.doneBy||o.by)))}${doneAt?`, ${tsLabel(doneAt)}`:o.at?`, ${tsLabel(o.at)}`:""}`; };
   const fld = {name:"név",phone:"telefon",items:"tételek",date:"nap",time:"időpont",remindMin:"jelzés (perc)",note:"megjegyzés"};
-  return header("Rendelésnapló") + `<div class="stack"><button class="back" data-act="nav" data-tab="order">‹ Vissza az előrendelésekhez</button>
+  return header("Rendelésnapló") + `<div class="stack"><button class="back" data-act="preOpen">‹ Vissza az előrendelésekhez</button>
   <section class="card">
     <label class="field"><span>Keresés vevőre, telefonszámra vagy tételre</span><input id="ologQ" type="search" data-f="f.ologQ" data-rr="1" value="${esc(S.f.ologQ||"")}" placeholder="pl. Kovács"></label>
     ${q?`<div class="small muted">Találatok az összes hónapból</div>`:`<div class="row"><button class="btn sm" data-act="ologStep" data-d="-1" aria-label="Előző hónap">‹</button><b class="grow" style="text-align:center">${c.y}. ${MONTHS[c.m]}</b><button class="btn sm" data-act="ologStep" data-d="1" aria-label="Következő hónap">›</button></div>`}
@@ -1990,8 +2006,9 @@ function settingsView(){
 const cfgRef = "config/main";
 async function saveCfg(patch){ const next = Object.assign({}, S.cfg, patch); next.emails = staffEmails(next.staff); S.cfg = next; render(); await write(cfgRef, r => r.set(next)); }
 const RO_FIELDS = new Set(["cashDate","tempDate","f.pinIn2","f.pinA","f.pinB","f.pinTrust","f.lgEm","f.lgPw"]);
-const RO_OK = new Set(["apkDl","tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","sortMode","celebDemo","cashWeek","stockStep","msgOpen","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
+const RO_OK = new Set(["preOpen","apkDl","tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","sortMode","celebDemo","cashWeek","stockStep","msgOpen","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
 const A = {
+  webCtl(){ S.webCtl = !S.webCtl; render(); },
   /* app letöltése */
   async apkDl(){ if(S.apkBusy) return; const set = m => { S.apkBusy = m; render(); };
     try{
@@ -2021,17 +2038,17 @@ const A = {
   tmrStop(){ tmr.ring = false; tmr.end = 0; tmr.total = 0; tmrSave(); render(); tmrNotif(); },
   /* pultos rendelés */
   pultOpen(){ S.tab = "order"; S.sub = "pult"; pultS(); window.scrollTo(0,0); render(); },
-  pultBack(){ S.sub = "web"; render(); },
+  pultBack(){ S.sub = null; render(); },
   pultPick(d){ const it = MENU.find(m => m.id === d.id); if(!it) return; const Q = pultS();
     if(((S.pub||{}).soldOut||{})[it.id]) toast(`${it.name}: elfogyottnak van jelölve, de felvehető.`);
     Q.cur = it.id; Q.sel = newSel(it); Q.qty = 1; render(); setTimeout(() => { const e = $(".pcfg"); if(e && e.scrollIntoView) e.scrollIntoView({block:"nearest", behavior:"smooth"}); }, 0); },
   pultPickNo(){ const Q = pultS(); Q.cur = null; Q.sel = null; render(); },
   pultVar(d){ pultS().sel.v = d.k; render(); },
   pultSauce(d){ const s = pultS().sel; s.sauces[d.k] = !s.sauces[d.k]; render(); },
-  pultCheese(d){ pultS().sel.cheese = d.k; render(); },
+  pultCheese(d){ pultS().sel.cheese = d.k || "none"; render(); },
   pultExtra(d){ const s = pultS().sel; s.extras[d.k] = !s.extras[d.k]; render(); },
   pultWo(d){ const s = pultS().sel; s.without[d.k] = !s.without[d.k]; render(); },
-  pultHot(d){ pultS().sel.hot = +d.k; render(); },
+  pultHot(){ const s = pultS().sel; s.hot = (s.hot + 1) % 4; render(); },
   pultQty(d){ const Q = pultS(); Q.qty = Math.max(1, Math.min(20, Q.qty + (+d.d))); render(); },
   pultAdd(){ const Q = pultS(), it = MENU.find(m => m.id === Q.cur); if(!it) return; const s = Q.sel;
     Q.cart.push({id: it.id, name: pultNm(it, s), opts: opts(it, s).slice(0, 8), unit: unit(it, s), qty: Q.qty});
@@ -2066,10 +2083,11 @@ const A = {
     if(cp < 0 || cp > 255) return toast("A kódlap 0 és 255 közötti szám (általában 18).");
     S.f.prnHost = S.f.prnPort = S.f.prnCp = undefined;
     await saveCfg({printer: Object.assign({}, c, {host, port, cp})}); toast(host ? "Nyomtató mentve. Nyomtass próbabont!" : "Nyomtató IP-címe törölve."); },
-  webOpen(d){ S.tab = "order"; S.sub = "web"; if(d && d.id) S.snooze["web-"+d.id] = Date.now() + 90000; S.alarmFor = null; renderAlarm(); window.scrollTo(0,0); render(); },
+  webOpen(d){ S.tab = "order"; S.sub = null; if(d && d.id) S.snooze["web-"+d.id] = Date.now() + 90000; S.alarmFor = null; renderAlarm(); window.scrollTo(0,0); render(); },
   webBack(){ S.sub = null; render(); },
+  preOpen(){ S.tab = "order"; S.sub = "pre"; window.scrollTo(0,0); render(); },
   loyOpen(){ S.tab = "order"; S.sub = "loy"; S.loy = null; window.scrollTo(0,0); render(); },
-  loyBack(){ loyScanStop(); S.sub = "web"; S.loy = null; render(); },
+  loyBack(){ loyScanStop(); S.sub = null; S.loy = null; render(); },
   loyReset(){ S.loy = null; delete S.f.loyPh; render(); },
   loyFind(){ const ph = loyNormPhone(S.f.loyPh); if(!ph){ S.loy = {err:"Érvénytelen mobilszám."}; return render(); } loyLoad(ph); },
   loyScan(){ loyScanStart(); }, loyScanCancel(){ loyScanStop(); },
@@ -2146,7 +2164,7 @@ const A = {
   async fbReset(){ const em = (S.f.lgEm||"").trim(); S.loginErr = ""; S.loginOk = ""; if(!em){ S.loginErr = "Add meg az e-mail címed."; return render(); }
     try{ await firebase.auth().sendPasswordResetEmail(em); S.loginOk = "Elküldtük a levelet. Kattints a benne lévő linkre, állíts be új jelszót, majd lépj be vele."; }
     catch(e){ if(e.code === "auth/user-not-found") S.loginOk = "Ha ezzel a címmel van regisztráció, elküldtük a levelet. Ha még nem regisztráltál, válaszd a Regisztráció fület."; else S.loginErr = authMsg(e); } render(); },
-  async fbResend(){ const u = firebase.auth().currentUser; if(!u) return; try{ await u.sendEmailVerification(); toast("Levél újraküldve."); }catch(e){ toast(e.code==="auth/too-many-requests" ? "Túl sok kérés, várj pár percet." : "Nem sikerült elküldeni."); } },
+  async fbResend(){ const u = firebase.auth().currentUser; if(!u) return; try{ await u.sendEmailVerification(); toast("Levél újraküldve."); }catch(e){ toast(e.code==="auth/too-many-requests" ? "Túl sok wantés, várj pár percet." : "Nem sikerült elküldeni."); } },
   async fbVerified(){ const u = firebase.auth().currentUser; if(!u) return; S.loginErr = ""; try{ await u.reload(); }catch(e){}
     if(!firebase.auth().currentUser.emailVerified){ S.loginErr = "Még nincs megerősítve. Kattints a levélben lévő linkre, aztán próbáld újra."; return render(); }
     await firebase.auth().currentUser.getIdToken(true).catch(()=>{}); S.needVerify = false; startData(); render(); },
@@ -2693,8 +2711,8 @@ function wire(){
     db.collection("weborders").where("at", ">=", d0.getTime()).orderBy("at", "asc").onSnapshot(q => { const had = new Set((S.web||[]).map(o=>o.id)), wasNew = new Set((S.web||[]).filter(o=>o.status==="new").map(o=>o.id)); S.web = q.docs.map(x=>({id:x.id, ...x.data()}));
       if(webLoaded) S.web.filter(o => o.status === "cancelled" && wasNew.has(o.id)).forEach(o => toast(`#${o.no}${o.parent?" pótrendelését":""} a vásárló törölte.`, 6000));
       if(webLoaded && S.web.some(o => o.status === "new" && !had.has(o.id))) alarmTick(); webLoaded = true; render(); bonAuto(); }, err);
-    db.doc("public/menu").onSnapshot(s => { S.pub = s.exists ? (s.data()||{}) : {}; pubSync(); if(S.sub==="web") render(); }, err);
-    db.doc("config/phones").onSnapshot(s => { S.phones = s.exists ? (s.data()||{}) : {}; if(S.sub==="web") render(); }, err);
+    db.doc("public/menu").onSnapshot(s => { S.pub = s.exists ? (s.data()||{}) : {}; pubSync(); if(S.tab==="order") render(); }, err);
+    db.doc("config/phones").onSnapshot(s => { S.phones = s.exists ? (s.data()||{}) : {}; if(S.tab==="order") render(); }, err);
   }
   db.doc("unavail/main").onSnapshot(s => { S.unavail = s.exists ? (s.data()||{}) : {}; render(); }, err);
   db.doc("freezer/main").onSnapshot(s => { S.freezer = s.exists ? {...s.data()} : {}; render(); }, err);

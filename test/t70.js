@@ -20,10 +20,11 @@ const decode = () => p.evaluate(()=> window.__prints.map(x => { const s = atob(x
 
 // 1) pultos rendelés felvétele
 await p.evaluate(()=>A.pultOpen()); await p.waitForTimeout(200);
-ok(await p.isVisible('text=Pultos rendelés'), 'pult képernyő megnyílt');
+ok(await p.isVisible('#app >> text=Új rendelés'), 'pult képernyő megnyílt');
 await p.click('[data-act=pultPick][data-id=hb]'); await p.waitForTimeout(100);
 await p.click('[data-act=pultVar][data-k=sajtos]'); await p.click('[data-act=pultExtra][data-k=dhus]'); await p.click('[data-act=pultWo][data-k=Ketchup]');
-await p.click('[data-act=pultHot][data-k="3"]'); await p.fill('#pultNote','jól átsütve'); await p.click('[data-act=pultQty][data-d="1"]');
+for(let i=0;i<3;i++) await p.click('[data-act=pultHot]');
+ok(await p.evaluate(()=>S.pult.sel.hot) === 3, 'csípősség: három koppintással „nagyon csípős”'); await p.fill('#pultNote','jól átsütve'); await p.click('[data-act=pultQty][data-d="1"]');
 await p.screenshot({path:'shot70a.png'});
 await p.click('[data-act=pultAdd]'); await p.waitForTimeout(100);
 await p.click('[data-act=pultPick][data-id=kv]'); await p.click('[data-act=pultVar][data-k=cap]'); await p.click('[data-act=pultAdd]'); await p.waitForTimeout(100);
@@ -56,7 +57,7 @@ await p.evaluate(()=>{ S.alarmFor=null; renderAlarm(); A.webOpen(); }); await p.
 await p.click('[data-act=webPick][data-id=w1]'); await p.click('[data-act=webAccept][data-id=w1][data-m="10"]'); await p.waitForTimeout(800);
 pr = await decode(); ok(pr.length === 2 && /#512 HELYBEN/.test(pr[1].txt) && /kész kb\./.test(pr[1].txt) && /ONLINE RENDELÉS/.test(pr[1].txt) && /Név: Kovács Anna/.test(pr[1].txt), 'elfogadáskor kiment az online bon');
 console.log('----- BON 2 -----\n' + (pr[1]||{}).txt + '\n---------------');
-ok(await p.evaluate(()=>[...document.querySelectorAll('.srctag')].map(e=>e.textContent).sort().join(',')) === 'Online,Pult', 'a kártyákon látszik: Online / Pult címke');
+ok(await p.evaluate(()=>[...document.querySelectorAll('.wbcard .srctag')].map(e=>e.textContent).sort().join(',')) === 'Online,Pult', 'a kártyákon látszik: Online / Pult címke');
 await p.screenshot({path:'shot70b.png', fullPage:true});
 
 // 3) hibás nyomtatás → jelzés, kézi újranyomtatás
@@ -79,6 +80,18 @@ await p.evaluate(()=>{ const c = window.__store.get('config/main'); c.printer.ac
 pr = await decode(); ok(pr.length === 4 && /arvizturo tukorfurogep/.test(pr[3].txt), 'próbabon ékezet nélkül: ' + (pr[3]||{}).txt.split('\n').slice(3,5).join(' | '));
 const raw = await p.evaluate(()=>atob(window.__prints[3].data)); ok(![...raw].some(c => c.charCodeAt(0) > 127), 'ékezet nélküli módban nincs 127 feletti bájt');
 
+// 4b) Rendelés fül: egyből a tábla, cím és vissza gomb nélkül; Előrendelések elérhető
+await p.setViewportSize({width:1280, height:800}); await p.evaluate(()=>A.nav({tab:'order'})); await p.waitForTimeout(200);
+ok(await p.isVisible('[data-act=pultOpen]') && await p.isVisible('.wbgrid'), 'Rendelés fül: egyből a tábla, „Új rendelés” gombbal');
+ok(!(await p.isVisible('text=Online rendelések')) && !(await p.isVisible('[data-act=webBack]')), 'nincs „Online rendelések” cím és „Előrendelések” vissza gomb');
+ok(!(await p.isVisible('text=Elérhető most')), 'az online beállítások alapból össze vannak csukva');
+await p.screenshot({path:'shot70f.png'});
+await p.click('[data-act=preOpen]'); await p.waitForTimeout(200); ok(await p.isVisible('text=Előrendelés'), 'Előrendelések gomb működik');
+await p.click('[data-act=webBack]'); await p.waitForTimeout(200); ok(await p.isVisible('.wbgrid'), 'vissza a táblára');
+await p.click('[data-act=pultOpen]'); await p.click('[data-act=pultPick][data-id=hd]'); await p.waitForTimeout(150);
+const fit = await p.evaluate(()=>{ const c = document.querySelector('.pcfg').getBoundingClientRect(), g = [...document.querySelectorAll('.pitem')].pop().getBoundingClientRect(); return {cfgH: Math.round(c.height), lastBottom: Math.round(g.bottom), vh: innerHeight}; });
+ok(fit.cfgH < 230 && fit.lastBottom < fit.vh - 60, 'hot dog opciók kompaktan, tabletön görgetés nélkül elfér: ' + JSON.stringify(fit));
+await p.screenshot({path:'shot70g.png'});
 // 5) telefonos (keskeny) nézet
 await p.setViewportSize({width:390, height:844}); await p.evaluate(()=>A.pultOpen()); await p.waitForTimeout(200); await p.screenshot({path:'shot70d.png', fullPage:true});
 console.log(fail ? `\n${fail} HIBA` : '\nMINDEN OK'); await b.close(); process.exit(fail ? 1 : 0); })();
