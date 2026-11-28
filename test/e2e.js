@@ -157,6 +157,31 @@ async function signUp(email, password){ const r = await fetch(`${AUTH}/identityt
   sh = await get("shifts/" + SD); ok(sh && sh.entries.length === 1 && sh.entries[0].staffId === "b", "shift: delete removes only that person");
   await p2.evaluate(d => { S.shifts[d] = {date: d, entries: []}; return setShift(d, [{staffId: "erika", start: "08:00", end: "11:00"}]); }, SD); await p.waitForTimeout(1200);
   sh = await get("shifts/" + SD); ok(sh && sh.entries.length === 2 && sh.entries.some(e => e.staffId === "b"), "shift: stale device does not wipe others: " + JSON.stringify(sh && sh.entries));
+  // ===== PRÓBA (nem kiadandó): valóban egyszerre mentő két telefon, és net nélküli mentés =====
+  {
+    let lost = 0; const N = 12;
+    for(let i = 0; i < N; i++){
+      const D = await p.evaluate(k => ymd(addDays(new Date(), 10 + k)), i);
+      await Promise.all([
+        p.evaluate(d => setShift(d, [{staffId: "tamas", start: "06:00", end: "11:30"}]), D),
+        p2.evaluate(d => setShift(d, [{staffId: "b", start: "07:00", end: "11:30"}]), D)]);
+      await p.waitForTimeout(800);
+      const s = await get("shifts/" + D), n = s ? s.entries.length : 0; if(n !== 2) lost++;
+      console.log(`PRÓBA egyszerre #${i+1}: ${JSON.stringify(s && s.entries.map(e => e.staffId))}`);
+    }
+    console.log(`PRÓBA EREDMÉNY – egyszerre mentés: ${lost} / ${N} esetben veszett el valamelyik beírás`);
+    // net nélkül: Böbe telefonja offline, beír; közben Tamás online beír; utána Böbe visszakapja a netet
+    const DO = await p.evaluate(() => ymd(addDays(new Date(), 30)));
+    await p.evaluate(d => setShift(d, [{staffId: "c", start: "06:00", end: "09:00"}]), DO); await p.waitForTimeout(1500);
+    await p2.context().setOffline(true); await p2.waitForTimeout(500);
+    p2.evaluate(d => setShift(d, [...shiftOf(d), {staffId: "b", start: "07:00", end: "11:30"}]), DO).catch(() => {});
+    await p2.waitForTimeout(1500);
+    await p.evaluate(d => setShift(d, [...shiftOf(d), {staffId: "tamas", start: "06:00", end: "11:30"}]), DO); await p.waitForTimeout(1500);
+    console.log("PRÓBA offline közben a szerveren: " + JSON.stringify((await get("shifts/" + DO) || {}).entries));
+    await p2.context().setOffline(false); await p2.waitForTimeout(6000);
+    const so = await get("shifts/" + DO);
+    console.log(`PRÓBA EREDMÉNY – net nélküli mentés után: ${JSON.stringify(so && so.entries.map(e => e.staffId))} (elvárt: c, tamas, b)`);
+  }
   await p.screenshot({path: path.join(__dirname, "e2e.png")});
   ok(errs.length === 0, "no page errors " + errs.join(" | "));
   await b.close(); srv.close();
