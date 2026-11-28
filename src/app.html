@@ -336,6 +336,16 @@ body.wide #app{max-width:1400px}
 .wbchip{border-radius:999px;padding:0 12px;min-height:38px;font-size:.88rem;font-weight:700;border:1px solid var(--line);background:var(--accent-soft);color:var(--accent)}
 .wbchip.off{background:var(--surface2);color:var(--muted);border-style:dashed;text-decoration:line-through}
 .wbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
+.pultgrid{display:grid;gap:12px;align-items:start}
+@media (min-width:900px){ body.wide .pultgrid{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr)} body.wide .pcart{position:sticky;top:10px} }
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.pitem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:68px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.pitem.on{border:2px solid var(--accent);background:var(--accent-soft)}
+.pitem.off{opacity:.55;border-style:dashed}
+.pchips{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{border-radius:999px;padding:0 14px;min-height:42px;font-size:.92rem;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.pchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.pchip.no.on{background:var(--danger);border-color:var(--danger);text-decoration:line-through}
 .wbcol{background:var(--surface2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:10px}
 .wbcol h3{margin:2px 4px;display:flex;align-items:center;gap:8px}
 .wbcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
@@ -438,6 +448,179 @@ const S = {
 const meStaff = () => S.cfg.staff.find(s => s.id === S.me);
 const WEB_ITEMS = [["mh","Húsos melegszendvics"],["mg","Gombás melegszendvics"],["ms","Sajtos melegszendvics"],["hb","Hamburger"],["hd","Hot dog"],["pv","Pár virsli"],["kv","Kávé"],["tea","Tea"],["ud","Üdítő"],["av","Ásványvíz"]];
 const WEB_HOT = ["csípős","közepesen csípős","nagyon csípős"];
+/*@menu*/
+const SZ = [{k:"psajt",n:"Plusz sajt",p:200},{k:"lhagyma",n:"Lila hagyma",p:100}];
+const MENU = [
+  {id:"mh",cat:"Melegszendvics",name:"Húsos melegszendvics",sub:"friss, ropogósra sütve",price:950,kind:"sandwich",extras:SZ,hot:1},
+  {id:"mg",cat:"Melegszendvics",name:"Gombás melegszendvics",sub:"friss, ropogósra sütve",price:900,kind:"sandwich",extras:SZ,hot:1},
+  {id:"ms",cat:"Melegszendvics",name:"Sajtos melegszendvics",sub:"friss, ropogósra sütve",price:850,kind:"sandwich",extras:SZ,hot:1},
+  {id:"hb",cat:"Hamburger, hot dog, virsli",name:"Hamburger",sub:"sima vagy sajtos",kind:"burger",varTitle:"Fajta",vars:[{k:"sima",n:"Sima",p:1500},{k:"sajtos",n:"Sajtos",p:1700}],extras:[{k:"dhus",n:"Dupla hús",p:650}],ingr:["Ketchup","Mustár","Majonéz","Vegyes vágott savanyúság","Lila hagyma"],hot:1},
+  {id:"hd",cat:"Hamburger, hot dog, virsli",name:"Hot dog",sub:"szósszal, kiegészítőkkel",price:1200,kind:"hotdog",sauce:1,cheese:[{k:"none",n:"Nincs",p:0},{k:"sajt",n:"Sajt",p:200},{k:"dsajt",n:"Dupla sajt",p:400}],extras:[{k:"dvirsli",n:"Dupla virsli",p:650},{k:"phagyma",n:"Pirított hagyma",p:200}],hot:1},
+  {id:"pv",cat:"Hamburger, hot dog, virsli",name:"Pár virsli",sub:"kenyérrel, mustárral",price:1400,kind:"hotdog",extras:[{k:"pvirsli",n:"Plusz 1 virsli",p:650}],hot:1},
+  {id:"kv",cat:"Kávé",name:"Kávé",nameVar:"",sub:"fekete, tejes, cappuccino, forró csoki",kind:"cup",varTitle:"Milyet kérsz?",grid:2,vars:[{k:"f",n:"Kávé",p:350},{k:"tej",n:"Kávé tejjel",p:400},{k:"tsz",n:"Kávé tejszínnel",p:400},{k:"hab",n:"Kávé habbal",p:400},{k:"cap",n:"Cappuccino",p:400},{k:"fcs",n:"Forró csoki",p:400}]},
+  {id:"tea",cat:"Tea, üdítő, víz",name:"Tea",sub:"0,5 l · 1 l · 1,5 l",kind:"cup",varTitle:"Kiszerelés",vars:[{k:"05",n:"0,5 l",p:300},{k:"1",n:"1 l",p:600},{k:"15",n:"1,5 l",p:900}]},
+  {id:"ud",cat:"Tea, üdítő, víz",name:"Üdítő 0,5 l",nameVar:" 0,5 l",sub:"600 Ft + 50 Ft palack",kind:"bottle",varTitle:"Melyiket kéred?",grid:1,keep:1,vars:[{k:"cc",n:"Coca-Cola",p:650},{k:"ccz",n:"Coca-Cola Zero",p:650},{k:"fa",n:"Fanta",p:650}],note:"600 Ft + 50 Ft palack"},
+  {id:"av",cat:"Tea, üdítő, víz",name:"Ásványvíz 0,5 l",sub:"300 Ft + 50 Ft palack",kind:"bottle",varTitle:"Melyiket kéred?",grid:2,vars:[{k:"sz",n:"Szénsavas",p:350},{k:"sm",n:"Szénsavmentes",p:350}],note:"300 Ft + 50 Ft palack"}
+];
+const HOT = ["Nem csípős","csípős","közepesen csípős","nagyon csípős"];
+function newSel(it){ return {v: it.vars ? it.vars[0].k : null, extras:{}, cheese:"none", sauces:{}, without:{}, note:"", hot:0}; }
+function unit(it, s){ let p = it.vars ? it.vars.find(x=>x.k===s.v).p : it.price;
+  (it.extras||[]).forEach(e => { if(s.extras[e.k]) p += e.p; }); if(it.cheese) p += it.cheese.find(c=>c.k===s.cheese).p; return p; }
+function opts(it, s){ const o = [];
+  if(it.vars && it.nameVar === undefined){ const n = it.vars.find(x=>x.k===s.v).n; o.push(it.keep ? n : n.toLowerCase()); }
+  if(it.sauce){ const x = ["Ketchup","Mustár","Majonéz"].filter(k=>s.sauces[k]); if(x.length) o.push("szósz: " + x.join(" + ").toLowerCase()); }
+  if(it.cheese && s.cheese!=="none") o.push(it.cheese.find(c=>c.k===s.cheese).n.toLowerCase());
+  (it.extras||[]).forEach(e => { if(s.extras[e.k]) o.push(e.n.toLowerCase()); });
+  if(it.ingr){ const w = it.ingr.filter(x=>s.without[x]); if(w.length) o.push(w.map(x=>x.toLowerCase()).join(", ") + " nélkül"); }
+  if(s.note && s.note.trim()) o.push("„" + s.note.trim().slice(0,80) + "”");
+  if(s.hot) o.push(HOT[s.hot]);
+  return o; }
+/*@menu-vége*/
+/* ---------- konyhai bonnyomtató (ESC/POS, Wi-Fi, nyers TCP 9100 – csak az androidos appból) ---------- */
+const PRN = () => { if(window.__bonPrinter) return window.__bonPrinter; const C = window.Capacitor; return (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.BonPrinter) || null; };
+const prnCfg = () => Object.assign({host:"", port:9100, cp:18, acc:true}, S.cfg.printer||{});
+const prnDev = () => ls.get("pb.prnOn") === "1";
+const prnOn = () => !!PRN() && prnDev() && !!prnCfg().host;
+const BON_W = 48;
+const CP852 = {"á":0xA0,"é":0x82,"í":0xA1,"ó":0xA2,"ö":0x94,"ő":0x8B,"ú":0xA3,"ü":0x81,"ű":0xFB,"Á":0xB5,"É":0x90,"Í":0xD6,"Ó":0xE0,"Ö":0x99,"Ő":0x8A,"Ú":0xE9,"Ü":0x9A,"Ű":0xEB};
+const bonHm = t => { const d = new Date(t); return d.getHours() + ":" + pad(d.getMinutes()); };
+const bonChars = s => String(s ?? "").replace(/[„”“"]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/×/g, "x").replace(/·/g, "-").replace(/…/g, "...");
+const bonClean = s => bonChars(s).replace(/\s+/g, " ").trim();
+function bonEnc(s, acc){ const out = [];
+  for(const ch of bonChars(s)){ const c = ch.charCodeAt(0);
+    if(c < 128) out.push(c); else if(acc && CP852[ch] != null) out.push(CP852[ch]);
+    else { const b = ch.normalize("NFD").replace(/[̀-ͯ]/g, ""); out.push(b && b.charCodeAt(0) < 128 ? b.charCodeAt(0) : 63); } }
+  return out; }
+function bonWrap(s, w, ind){ const out = []; let cur = "";
+  const words = bonClean(s).split(" "); words[0] = (String(s ?? "").match(/^ */)[0]) + words[0];
+  for(let x of words){
+    const cand = cur ? cur + " " + x : (out.length ? ind : "") + x;
+    if(cand.length <= w){ cur = cand; continue; }
+    if(cur){ out.push(cur); cur = ""; }
+    let pre = out.length ? ind : "";
+    while((pre + x).length > w){ out.push(pre + x.slice(0, w - pre.length)); x = x.slice(w - pre.length); pre = ind; }
+    cur = pre + x; }
+  if(cur) out.push(cur); return out.length ? out : [""]; }
+function bonDoc(fill){ const c = prnCfg(), acc = !!c.acc, B = [];
+  const k = {
+    raw: (...a) => { B.push(...a); return k; },
+    line: (s, w = BON_W, ind = "") => { bonWrap(s, w, ind).forEach(l => { B.push(...bonEnc(l, acc), 10); }); return k; },
+    big: on => k.raw(29, 33, on === 2 ? 0x11 : on ? 0x01 : 0), bold: on => k.raw(27, 69, on ? 1 : 0), center: on => k.raw(27, 97, on ? 1 : 0),
+    sep: ch => k.line((ch || "-").repeat(BON_W)) };
+  k.raw(27, 64); if(acc) k.raw(27, 116, (+c.cp || 18) & 255);
+  fill(k);
+  k.raw(27, 100, 4, 29, 86, 66, 0);
+  return B; }
+function bonBytes(o, opt){ opt = opt || {};
+  return bonDoc(k => {
+    k.center(1).bold(1).line("KONYHAI BON – NEM NYUGTA").bold(0).sep("=");
+    if(o.parent) k.big(2).bold(1).line("PÓTRENDELÉS", 24).big(0).bold(0);
+    k.big(2).bold(1).line(`#${o.no} ${o.eat === "helyben" ? "HELYBEN" : "ELVITEL"}`, 24).big(0).bold(0).center(0);
+    k.line(`${o.src === "pult" ? "Pult" : "Online"}: ${o.name || ""}`);
+    k.line(`Leadva ${bonHm(o.at)}${o.readyAt ? ` · kész kb. ${o.readyAt}` : o.when && o.when !== "asap" ? ` · átvétel ${o.when}` : ""}`);
+    if(opt.re) k.bold(1).line("*** ÚJRANYOMTATÁS ***").bold(0);
+    k.sep();
+    (o.items || []).forEach((r, i) => { if(i) k.line("");
+      k.big(1).bold(1).line(`${r.qty}x ${r.name}`).big(0).bold(0);
+      (r.opts || []).forEach(x => { const hot = WEB_HOT.includes(x); if(hot) k.bold(1); k.line(`${hot ? "  !! " : "   - "}${x}`, BON_W, "     "); if(hot) k.bold(0); }); });
+    k.sep().line(`Összesen: ${o.qtyTotal || (o.items || []).reduce((a, r) => a + (r.qty || 0), 0)} tétel`).line(`Nyomtatva ${bonHm(Date.now())} · ${staffName(S.me) || ""}`);
+  }); }
+function bonTestBytes(){ const c = prnCfg();
+  return bonDoc(k => { k.center(1).big(2).bold(1).line("PRÓBABON", 24).big(0).bold(0).line("KONYHAI BON – NEM NYUGTA").center(0).sep()
+    .line("Ékezetek: árvíztűrő tükörfúrógép").line("ÁRVÍZTŰRŐ TÜKÖRFÚRÓGÉP")
+    .line(c.acc ? `Ékezetes mód, ${+c.cp || 18}-as kódlap.` : "Ékezet nélküli mód.")
+    .line("Ha a fenti két sor hibás betűkkel jött ki, a beállításban kapcsold ki az ékezeteket, vagy próbálj másik kódlapszámot.")
+    .sep().big(1).bold(1).line("2x Hamburger").big(0).bold(0).line("   - sajtos").bold(1).line("  !! nagyon csípős").bold(0).sep()
+    .line(`${c.host}:${+c.port || 9100} · ${bonHm(Date.now())}`); }); }
+function bonB64(a){ let s = ""; for(let i = 0; i < a.length; i += 4096) s += String.fromCharCode.apply(null, a.slice(i, i + 4096)); return btoa(s); }
+async function prnSend(bytes){ const P = PRN(), c = prnCfg();
+  if(!P) throw new Error("Nyomtatni csak az androidos appból lehet.");
+  if(!c.host) throw new Error("Nincs beállítva a nyomtató IP-címe (Több → Konyhai bonnyomtató).");
+  return P.print({host: String(c.host).trim(), port: +c.port || 9100, data: bonB64(bytes)}); }
+const bonTried = new Set();
+function bonAuto(){ if(!prnOn() || isReadonly() || !db) return;
+  const since = Math.max(Date.now() - 15*60000, +(ls.get("pb.prnSince") || 0));
+  (S.web || []).filter(o => o.status === "accepted" && !o.bonAt && !bonTried.has(o.id) && (o.acceptedAt || o.at || 0) >= since)
+    .forEach(o => { bonTried.add(o.id); enqueue("bonprn", () => bonPrint(o.id, false)); }); }
+async function bonClaim(id){ const path = "weborders/" + id, stamp = {bonAt: Date.now(), bonBy: staffName(S.me) || "tablet", bonErr: ""};
+  const ok = d => d && !d.bonAt && d.status === "accepted";
+  if(db.tx) return db.tx(async t => { const sn = await t.get(path); const d = sn.exists ? sn.data() : null; if(!ok(d)) return null; t.update(path, stamp); return Object.assign({id}, d); });
+  const sn = await db.doc(path).get(), d = sn.exists ? sn.data() : null; if(!ok(d)) return null; await db.doc(path).update(stamp); return Object.assign({id}, d); }
+async function bonPrint(id, re){ let o = null;
+  try{
+    o = re ? (S.web || []).find(x => x.id === id) : await bonClaim(id); if(!o) return;
+    await prnSend(bonBytes(o, {re}));
+    if(re){ await db.doc("weborders/" + id).update({bonAt: Date.now(), bonBy: staffName(S.me) || "tablet", bonErr: ""}).catch(()=>{}); toast(`#${o.no} bon újranyomtatva.`); }
+  }catch(e){ const msg = String((e && (e.message || e.errorMessage)) || e).slice(0, 160);
+    if(o) await db.doc("weborders/" + id).update(re ? {bonErr: msg} : {bonAt: 0, bonErr: msg}).catch(()=>{});
+    toast(`A bon nem nyomtatódott ki${o ? ` (#${o.no})` : ""}: ${msg}`, 8000); } }
+function bonMini(o){ if(!["accepted","ready"].includes(o.status)) return "";
+  const can = !isReadonly() && !!PRN() && !!prnCfg().host;
+  const st = o.bonErr ? `<span class="pill" style="background:#FBE3DE;color:var(--danger)" title="${esc(o.bonErr)}">Bon nem jött ki</span>` : o.bonAt ? `<span class="small muted">bon ✓ ${esc(bonHm(o.bonAt))}</span>` : "";
+  return st + (can ? `<button class="btn sm ghost" data-act="bonRe" data-id="${esc(o.id)}" aria-label="Bon nyomtatása újra">${o.bonErr || !o.bonAt ? "Bon nyomtatása" : "Bon újra"}</button>` : ""); }
+function bonView(){ const c = prnCfg(), nat = !!PRN(), on = prnDev(), adm = isAdmin();
+  const fv = (k, d) => esc(S.f[k] ?? d);
+  return header("Konyhai bonnyomtató") + `<div class="stack">${back}
+  ${nat ? "" : `<div class="note w"><span class="grow">Nyomtatni csak az androidos appból lehet (a pult tabletjéről). Itt csak a beállításokat látod.</span></div>`}
+  <section class="card" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Ez az eszköz</h3>
+    <p class="small muted" style="margin:0">Azon a tableten kapcsold be, amelyik a nyomtatóval egy Wi-Fi hálózaton van, és amin egész nap nyitva van az app. Ha két tableten is be van kapcsolva, akkor is csak egy bon jön ki rendelésenként.</p>
+    <button class="btn ${on ? "pri" : "ghost"}" data-act="prnToggle" aria-pressed="${on}" ${nat && !isReadonly() ? "" : "disabled"}>Ez az eszköz nyomtat bont: <b>${on ? "BE" : "KI"}</b></button>
+    ${on && !c.host ? `<div class="note w"><span class="grow">Még nincs megadva a nyomtató IP-címe.</span></div>` : ""}
+    <button class="btn" data-act="prnTest" ${nat && c.host ? "" : "disabled"}>Próbabon nyomtatása</button></section>
+  <section class="card" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Nyomtató (közös beállítás)</h3>
+    ${adm ? `<div class="grid3" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><label class="field"><span>IP-cím</span><input id="prnHost" inputmode="decimal" autocomplete="off" placeholder="pl. 192.168.1.50" data-f="f.prnHost" value="${fv("prnHost", c.host)}"></label>
+      <label class="field"><span>Port</span><input id="prnPort" inputmode="numeric" autocomplete="off" data-f="f.prnPort" value="${fv("prnPort", c.port)}"></label></div>
+      <span class="label">Ékezetek a bonon</span>
+      <div class="seg">${[[true,"Ékezetes"],[false,"Ékezet nélkül"]].map(([v,l]) => `<button class="${!!c.acc === v ? "on" : ""}" data-act="prnAcc" data-v="${v ? 1 : 0}" aria-pressed="${!!c.acc === v}">${l}</button>`).join("")}</div>
+      ${c.acc ? `<label class="field"><span>Kódlap száma (haladó – csak ha a próbabonon hibásak az ékezetek)</span><input id="prnCp" inputmode="numeric" autocomplete="off" data-f="f.prnCp" value="${fv("prnCp", c.cp)}"></label>` : ""}
+      <button class="btn pri" data-act="prnSave">Mentés</button>`
+    : `<div class="small">IP-cím: <b>${esc(c.host || "nincs megadva")}</b>${c.host ? `:${esc(c.port)}` : ""} · ${c.acc ? "ékezetes" : "ékezet nélkül"}</div><p class="small muted" style="margin:0">Az IP-címet egy adminisztrátor állíthatja be.</p>`}</section>
+  <section class="card"><h3>Hogyan találom meg a nyomtató IP-címét?</h3>
+    <ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
+      <li>Kapcsold ki a nyomtatót. A papíradagoló (FEED) gombot nyomva tartva kapcsold be, és pár másodperc múlva engedd el. A legtöbb ilyen nyomtató ekkor kinyomtat egy önteszt-lapot, azon szerepel az IP-cím.</li>
+      <li>Ha nincs rajta, a router kezelőfelületén a csatlakozott eszközök között is látszik.</li>
+      <li>A routerben érdemes beállítani, hogy a nyomtató mindig ugyanazt az IP-címet kapja (fix vagy foglalt IP). Különben egy újraindítás után az app nem találja meg.</li>
+      <li>A tablet és a nyomtató ugyanazon a Wi-Fi hálózaton legyen.</li></ol></section>
+  </div>`; }
+
+/* ---------- pultos rendelésfelvétel ---------- */
+const pultS = () => S.pult || (S.pult = {cart: [], cur: null, sel: null, qty: 1, eat: null, name: "", sending: false});
+const pultNm = (it, s) => it.nameVar !== undefined ? it.vars.find(x => x.k === s.v).n + it.nameVar : it.name;
+function pultNo(){ const used = new Set((S.web || []).map(o => String(o.no))); let n = "";
+  for(let i = 0; i < 60; i++){ n = String(100 + Math.floor(Math.random()*900)); if(!used.has(n)) break; } return n; }
+function pultCfg(){ const Q = pultS(), it = MENU.find(m => m.id === Q.cur); if(!it) return ""; const s = Q.sel;
+  const chip = (act, k, on, label) => `<button class="pchip ${on ? "on" : ""} ${act === "pultWo" ? "no" : ""}" aria-pressed="${on}" data-act="${act}" data-k="${esc(k)}">${esc(label)}</button>`;
+  const row = (t, inner) => `<div style="display:flex;flex-direction:column;gap:5px"><span class="label">${esc(t)}</span><div class="pchips">${inner}</div></div>`;
+  let h = "";
+  if(it.vars) h += row(it.varTitle || "Fajta", it.vars.map(v => chip("pultVar", v.k, s.v === v.k, v.n + (it.vars.some(x => x.p !== v.p) ? " · " + ft(v.p) : ""))).join(""));
+  if(it.sauce) h += row("Szósz", ["Ketchup","Mustár","Majonéz"].map(x => chip("pultSauce", x, !!s.sauces[x], x)).join(""));
+  if(it.cheese) h += row("Sajt", it.cheese.map(c => chip("pultCheese", c.k, s.cheese === c.k, c.n + (c.p ? " +" + ft(c.p) : ""))).join(""));
+  if(it.extras && it.extras.length) h += row("Extra", it.extras.map(e => chip("pultExtra", e.k, !!s.extras[e.k], e.n + " +" + ft(e.p))).join(""));
+  if(it.ingr) h += row("Nélküle", it.ingr.map(x => chip("pultWo", x, !!s.without[x], x)).join(""));
+  if(it.hot) h += row("Csípősség", HOT.map((x, i) => chip("pultHot", i, s.hot === i, x)).join(""));
+  const u = unit(it, s);
+  return `<section class="card pcfg" style="display:flex;flex-direction:column;gap:10px;border:2px solid var(--accent)">
+    <div style="display:flex;align-items:baseline;gap:8px"><b class="grow" style="font-size:1.15rem">${esc(pultNm(it, s))}</b><b>${ft(u)}</b></div>${h}
+    <label class="field"><span>Megjegyzés (nem kötelező)</span><input id="pultNote" maxlength="80" autocomplete="off" data-f="pult.sel.note" value="${esc(s.note || "")}"></label>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-act="pultQty" data-d="-1" aria-label="Eggyel kevesebb">−</button><b style="min-width:2ch;text-align:center;font-size:1.25rem">${Q.qty}</b><button class="btn ghost" data-act="pultQty" data-d="1" aria-label="Eggyel több">+</button>
+      <span class="grow"></span><button class="btn ghost" data-act="pultPickNo">Mégse</button><button class="btn pri" data-act="pultAdd">Hozzáad · ${ft(u * Q.qty)}</button></div></section>`; }
+function pultView(){ const Q = pultS(), so = (S.pub || {}).soldOut || {};
+  const tot = Q.cart.reduce((a, r) => a + r.unit * r.qty, 0), qn = Q.cart.reduce((a, r) => a + r.qty, 0);
+  const cats = [...new Set(MENU.map(m => m.cat))];
+  const grid = cats.map(c => `<div style="display:flex;flex-direction:column;gap:6px"><span class="label">${esc(c)}</span><div class="pgrid">${MENU.filter(m => m.cat === c).map(m => {
+      const p = m.price != null ? ft(m.price) : ft(Math.min(...m.vars.map(v => v.p))) + (new Set(m.vars.map(v => v.p)).size > 1 ? "-tól" : "");
+      return `<button class="pitem ${Q.cur === m.id ? "on" : ""} ${so[m.id] ? "off" : ""}" data-act="pultPick" data-id="${esc(m.id)}"><b>${esc(m.name)}</b><span class="small">${so[m.id] ? "elfogyott" : p}</span></button>`; }).join("")}</div></div>`).join("");
+  const prnLine = prnOn() ? "Ez a tablet nyomtatja a bont." : (S.cfg.printer || {}).host ? "A bont a nyomtatásra beállított tablet nyomtatja." : "Még nincs beállítva bonnyomtató (Több → Konyhai bonnyomtató).";
+  const cart = `<section class="card pcart" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Pultos rendelés</h3>
+    ${Q.cart.length ? `<div>${Q.cart.map((r, i) => `<div class="li" style="align-items:flex-start"><span class="grow"><b>${r.qty}× ${esc(r.name)}</b>${r.opts.length ? `<br><span class="small muted">${esc(r.opts.join(", "))}</span>` : ""}</span><span style="white-space:nowrap">${ft(r.unit * r.qty)}</span><button class="btn sm ghost" data-act="pultDel" data-i="${i}" aria-label="${esc(r.name)} törlése">✕</button></div>`).join("")}</div>` : `<div class="empty">Koppints egy ételre vagy italra.</div>`}
+    <span class="label">Helyben vagy elvitel? (kötelező)</span>
+    <div class="seg">${[["helyben","Helyben"],["elvitel","Elvitel"]].map(([k, l]) => `<button class="${Q.eat === k ? "on" : ""}" data-act="pultEat" data-k="${k}" aria-pressed="${Q.eat === k}">${l}</button>`).join("")}</div>
+    <label class="field"><span>Név vagy jel (nem kötelező)</span><input id="pultName" maxlength="40" autocomplete="off" placeholder="pl. Kati, piros sapka" data-f="pult.name" value="${esc(Q.name || "")}"></label>
+    <div>Összesen: <b>${ft(tot)}</b> · ${qn} tétel</div>
+    <button class="btn pri" style="width:100%;min-height:56px;font-size:1.05rem" data-act="pultSend" ${Q.cart.length && !Q.sending ? "" : "disabled"}>${Q.sending ? "Mentés…" : "Rendelés felvétele"}</button>
+    <div class="small muted">${prnLine}</div></section>`;
+  return header("Pultos rendelés") + `<div class="stack"><button class="btn ghost" style="align-self:flex-start" data-act="pultBack">‹ Rendelések tábla</button>
+    <div class="pultgrid"><div class="stack">${pultCfg()}${grid}</div><div>${cart}</div></div></div>`; }
 const LOY_N = 10, LOY_EXP = 183*86400000;
 const LOY_FOODS = [["mh","Húsos melegszendvics",950],["mg","Gombás melegszendvics",900],["ms","Sajtos melegszendvics",850],["hb-sima","Hamburger",1500],["hb-sajtos","Sajtos hamburger",1700],["hd","Hot dog",1200],["pv","Pár virsli",1400]].map(([k,n,p])=>({k,n,p}));
 const LOY_COFFEE = [["kv-f","Kávé",350],["kv-tej","Kávé tejjel",400],["kv-tsz","Kávé tejszínnel",400],["kv-hab","Kávé habbal",400],["kv-cap","Cappuccino",400],["kv-fcs","Forró csoki",400]].map(([k,n,p])=>({k,n,p}));
@@ -501,6 +684,8 @@ function fbAdapter(fs){
   const flat = (o, pre, out) => { for(const [k, v] of Object.entries(o)){ if(v === undefined) continue; const pth = [...pre, k]; if(isObj(v)){ if(Object.keys(v).length) flat(v, pth, out); } else out.push(new FP(...pth), v); } return out; };
   return {
     collection: p => fs.collection(p),
+    // tranzakció útvonallal (a konyhai bon „lefoglalásához”, hogy két tablet ne nyomtassa ugyanazt)
+    tx: typeof fs.runTransaction !== "function" ? null : fn => fs.runTransaction(t => fn({ get: p => t.get(fs.doc(p)), update: (p, d) => t.update(fs.doc(p), d), set: (p, d) => t.set(fs.doc(p), d) })),
     doc: p => { const r = fs.doc(p); return { id:r.id, path:r.path, get:()=>r.get(), set:d=>r.set(d), delete:()=>r.delete(), onSnapshot:(a,b)=>r.onSnapshot(a,b),
       update:d=>{ const a = flat(d, [], []); return a.length ? r.update(...a) : Promise.resolve(); } }; }
   };
@@ -756,7 +941,7 @@ const IC = {
 /* ---------- render ---------- */
 function render(){
   if(dragState){ pendingRender = true; return; }
-  try{ syncHistory(); document.body.classList.toggle("ro", isReadonly()); document.body.classList.toggle("wide", S.tab==="order" && S.sub==="web"); }catch(e){}
+  try{ syncHistory(); document.body.classList.toggle("ro", isReadonly()); document.body.classList.toggle("wide", S.tab==="order" && (S.sub==="web" || S.sub==="pult")); }catch(e){}
   const ae = document.activeElement, aid = ae && ae.tagName !== "SELECT" && ae.id, sel = ae && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null;
   const sy = window.scrollY;
   $("#app").innerHTML = view();
@@ -830,7 +1015,7 @@ function view(){
   if(BACKEND==="fb" && needsPin(meStaff()) && !unlocked()){ S.pinFor = S.me; return pinView(); }
   if(S.inv) return invView();
   switch(S.tab){
-    case "order": return S.sub==="olog" ? orderLogView() : S.sub==="web" ? webView() : S.sub==="loy" ? loyView() : orderView();
+    case "order": return S.sub==="olog" ? orderLogView() : S.sub==="web" ? webView() : S.sub==="pult" ? pultView() : S.sub==="loy" ? loyView() : orderView();
     case "shift": return shiftView();
     case "stock": return stockView();
     case "more": return moreView();
@@ -873,6 +1058,7 @@ function pickView(){
 /* ----- online rendelések (vásárlói rendelőoldal → tablet) ----- */
 function webEntry(){ const n = webNew().length, act = (S.web||[]).filter(o => ["new","accepted","ready"].includes(o.status)).length;
   return `<section class="card" style="display:flex;align-items:center;gap:10px"><div class="grow"><b>Online rendelések</b><div class="small muted">${act ? `${act} folyamatban${n ? ` · <b style="color:var(--warn)">${n} új</b>` : ""}` : "ma még nincs nyitott online rendelés"}${(S.pub||{}).paused ? " · <b>szünetel</b>" : ""}</div></div><button class="btn ${n?"warn":"pri"}" data-act="webOpen">Megnyitom</button></section>
+  ${isReadonly() ? "" : `<section class="card" style="display:flex;align-items:center;gap:10px"><div class="grow"><b>Pultos rendelés</b><div class="small muted">felvétel a pultnál, konyhai bonnal</div></div><button class="btn pri" data-act="pultOpen">Új rendelés</button></section>`}
   <section class="card" style="display:flex;align-items:center;gap:10px"><div class="grow"><b>★ Törzsvásárlói pecsét</b><div class="small muted">pultnál: QR-kód vagy telefonszám alapján</div></div><button class="btn pri" data-act="loyOpen">Megnyitom</button></section>`; }
 function webTags(opts){ const out = []; const plus = [];
   (opts||[]).forEach(x => { if(/^szósz:/i.test(x)) out.push(`<span class="wbtag s">Szósz: ${esc(x.replace(/^szósz:\s*/i,""))}</span>`);
@@ -882,20 +1068,21 @@ function webTags(opts){ const out = []; const plus = [];
   return out.join("") + (plus.length ? `<span style="font-size:.95rem">+ ${esc(plus.join(", "))}</span>` : ""); }
 function webAddBlock(a){ const ro = isReadonly(), t = new Date(a.at);
   return `<div style="border:2px ${a.status==="new"?"solid #E8890C":"dashed var(--line)"};border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;${a.status==="rejected"||a.status==="cancelled"?"opacity:.55":""}">
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:.85rem;letter-spacing:.5px;text-transform:uppercase;color:${a.status==="new"?"#B5650A":"var(--accent)"}">+ Pótrendelés</b><span class="small muted">${t.getHours()}:${pad(t.getMinutes())}</span><span class="grow"></span><span class="pill">${a.status==="new"?"új – fogadd el":a.status==="rejected"?"elutasítva":a.status==="cancelled"?"a vásárló törölte":"hozzáadva"}</span></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:.85rem;letter-spacing:.5px;text-transform:uppercase;color:${a.status==="new"?"#B5650A":"var(--accent)"}">+ Pótrendelés</b><span class="small muted">${t.getHours()}:${pad(t.getMinutes())}</span><span class="grow"></span><span class="pill">${a.status==="new"?"új – fogadd el":a.status==="rejected"?"elutasítva":a.status==="cancelled"?"a vásárló törölte":"hozzáadva"}</span>${bonMini(a)}</div>
     ${(a.items||[]).map(r => `<div style="display:flex;flex-direction:column;gap:3px"><div class="wbline"><span style="color:var(--accent)">${r.qty}×</span> ${esc(r.name)}</div>${webTags(r.opts)}</div>`).join("")}
     ${a.status==="new" && !ro ? (S.f.webAddPick===a.id ? `<div style="background:var(--accent-soft);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center"><b class="grow" style="color:var(--accent)">Mennyivel tolódik az elkészülés?</b><button class="btn sm ghost" data-act="webAddPickNo">Mégse</button></div>
       <div class="wbmins" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[0,5,10,15].map(m => `<button class="btn pri" data-act="webAddAccept" data-id="${esc(a.id)}" data-m="${m}">${m ? `<b style="font-size:1.1rem">+${m}</b><span style="font-size:.7rem">perc</span>` : `<b style="font-size:.95rem">Nem</b><span style="font-size:.7rem">tolódik</span>`}</button>`).join("")}</div></div>`
       : `<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm ghost" data-act="webAddReject" data-id="${esc(a.id)}">${S.f.webAddRej===a.id ? "Biztosan?" : "Elutasít"}</button><button class="btn pri" data-act="webAddPick" data-id="${esc(a.id)}">Hozzáad</button></div>`) : ""}
   </div>`; }
-function webCard(o){ const ro = isReadonly(), first = !webTrusted(o.phone), adds = (S.web||[]).filter(a => a.parent === o.id), anyNew = adds.some(a => a.status === "new"),
+const placedHm = o => { const d = new Date(o.at); return d.getHours() + ":" + pad(d.getMinutes()); };
+function webCard(o){ const ro = isReadonly(), pult = o.src === "pult", first = !pult && !webTrusted(o.phone), adds = (S.web||[]).filter(a => a.parent === o.id), anyNew = adds.some(a => a.status === "new"),
   grand = (o.total||0) + adds.filter(a => a.status !== "rejected" && a.status !== "cancelled").reduce((x,a) => x + (a.total||0), 0), mins = o.status==="accepted" && o.readyAt ? (() => { const [h,m] = o.readyAt.split(":").map(Number), d = new Date(); d.setHours(h,m,0,0); return Math.round((d - Date.now())/60000); })() : null;
   const placed = new Date(o.at), ph = String(o.phone||"");
   return `<article class="wbcard ${o.status==="new"||anyNew?"new":""}">
     <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="wbno">#${esc(o.no)}</span><b>${esc(o.name)}</b><span class="wbeat ${o.eat==="helyben"?"h":""}">${o.eat==="helyben"?"Helyben":"Elvitel"}</span><span class="grow"></span>
-      ${o.status==="accepted" ? `<span class="wbtime ${mins!=null&&mins<=3?"late":""}">kész kb. ${esc(o.readyAt)}${mins!=null ? ` · ${mins>0?mins+" perc":"most"}` : ""}</span>` : o.status==="ready" ? `<span class="wbtime">átvételre vár</span>` : `<span class="wbtime">${o.when==="asap" ? "mielőbb" : "átvétel " + esc(o.when)}</span>`}</div>
-    <div class="small muted" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><a href="tel:${esc(ph)}">${esc(ph.replace(/^\+36(\d\d)(\d{3})(\d{4})$/, "+36 $1 $2 $3"))}</a><span>· leadva ${placed.getHours()}:${pad(placed.getMinutes())}</span>
-      ${first ? `<span class="pill" style="background:#FCEFD0;color:#7A4300">Első rendelés – hívd fel</span>` : `<span class="pill" style="background:var(--accent-soft);color:var(--accent)">Visszatérő vásárló</span>`}</div>
+      ${pult && o.status==="accepted" ? `<span class="wbtime">pult · ${placedHm(o)}</span>` : o.status==="accepted" ? `<span class="wbtime ${mins!=null&&mins<=3?"late":""}">kész kb. ${esc(o.readyAt)}${mins!=null ? ` · ${mins>0?mins+" perc":"most"}` : ""}</span>` : o.status==="ready" ? `<span class="wbtime">átvételre vár</span>` : `<span class="wbtime">${o.when==="asap" ? "mielőbb" : "átvétel " + esc(o.when)}</span>`}</div>
+    ${pult ? `<div class="small muted" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="pill" style="background:var(--surface2);color:var(--fg)">Pultos rendelés</span><span>· felvette ${esc(staffName(o.acceptedBy)||"")} ${placedHm(o)}-kor</span>${bonMini(o)}</div>` : `<div class="small muted" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><a href="tel:${esc(ph)}">${esc(ph.replace(/^\+36(\d\d)(\d{3})(\d{4})$/, "+36 $1 $2 $3"))}</a><span>· leadva ${placed.getHours()}:${pad(placed.getMinutes())}</span>
+      ${first ? `<span class="pill" style="background:#FCEFD0;color:#7A4300">Első rendelés – hívd fel</span>` : `<span class="pill" style="background:var(--accent-soft);color:var(--accent)">Visszatérő vásárló</span>`}${bonMini(o)}</div>`}
     <div style="display:flex;flex-direction:column;gap:7px;border-top:1px dashed var(--line);padding-top:8px">${(o.items||[]).map(r => `<div style="display:flex;flex-direction:column;gap:3px"><div class="wbline"><span style="color:var(--accent)">${r.qty}×</span> ${esc(r.name)}</div>${webTags(r.opts)}</div>`).join("")}</div>
     ${adds.map(webAddBlock).join("")}
     ${o.status==="new" && S.f.webPick===o.id ? `<div style="background:var(--accent-soft);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center"><b class="grow" style="color:var(--accent)">Hány perc múlva lesz kész?</b><button class="btn sm ghost" data-act="webPickNo">Mégse</button></div>
@@ -903,15 +1090,16 @@ function webCard(o){ const ro = isReadonly(), first = !webTrusted(o.phone), adds
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="small muted">Fizetendő: <b style="color:var(--fg)">${ft(grand)}</b>${adds.length ? " (pótrendeléssel)" : ""}</span><span class="grow"></span>
       ${ro ? "" : o.status==="new" ? (S.f.webPick===o.id ? "" : `${first ? `<a class="btn sm ghost" href="tel:${esc(ph)}">Hívás</a>` : ""}<button class="btn sm ghost" data-act="webReject" data-id="${esc(o.id)}">${S.f.webRej===o.id ? "Biztosan?" : "Elutasít"}</button>${first ? `<button class="btn sm dng" data-act="webBlock" data-id="${esc(o.id)}">${S.f.webBlk===o.id ? "Tiltod?" : "Tilt"}</button>` : ""}<button class="btn pri" data-act="webPick" data-id="${esc(o.id)}">Elfogad</button>`)
         : o.status==="accepted" ? `<button class="btn pri" data-act="webReady" data-id="${esc(o.id)}">Kész ✓</button>`
-        : o.status==="ready" ? `<button class="btn sm ghost" data-act="webNoShow" data-id="${esc(o.id)}">${S.f.webNs===o.id ? "Biztosan?" : "Nem jött el"}</button><button class="btn pri" data-act="webDone" data-id="${esc(o.id)}">Átadva</button>` : ""}</div>
+        : o.status==="ready" ? `${pult ? "" : `<button class="btn sm ghost" data-act="webNoShow" data-id="${esc(o.id)}">${S.f.webNs===o.id ? "Biztosan?" : "Nem jött el"}</button>`}<button class="btn pri" data-act="webDone" data-id="${esc(o.id)}">Átadva</button>` : ""}</div>
   </article>`; }
 function webView(){ const ro = isReadonly(), W = S.web||[], pub = S.pub||{}, so = pub.soldOut||{};
-  const col = (t, st, c) => { const os = W.filter(o => o.status === st && !(o.parent && W.some(p => p.id === o.parent))).sort((a,b) => st==="accepted" ? String(a.readyAt).localeCompare(String(b.readyAt), "hu", {numeric:true}) : a.at - b.at);
+  const col = (t, st, c) => { const os = W.filter(o => o.status === st && !(o.parent && W.some(p => p.id === o.parent))).sort((a,b) => st==="accepted" ? String(a.readyAt||placedHm(a)).localeCompare(String(b.readyAt||placedHm(b)), "hu", {numeric:true}) : a.at - b.at);
     return `<section class="wbcol"><h3><span aria-hidden="true" style="width:11px;height:11px;border-radius:99px;background:${c};display:inline-block"></span>${t} <span class="muted small">${os.length}</span></h3>${os.length ? os.map(webCard).join("") : `<div class="muted small" style="padding:14px 6px;text-align:center">Nincs itt rendelés.</div>`}</section>`; };
   const closed = W.filter(o => !o.parent && ["done","rejected","noshow","cancelled"].includes(o.status));
   return header("Online rendelések") + `<div class="stack">
     <button class="btn ghost" style="align-self:flex-start" data-act="webBack">‹ Előrendelések</button>
     ${ro ? "" : `<section class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="wbtop"><button class="btn pri" style="min-height:52px;font-size:1.05rem" data-act="pultOpen">＋ Pultos rendelés</button></div>
       <div class="wbtop"><b class="grow">Online rendelés: ${pub.paused ? '<span style="color:var(--danger)">szünetel</span>' : '<span style="color:var(--accent)">fogadjuk</span>'}</b><button class="btn sm ${pub.paused?"pri":"ghost"}" data-act="webPause">${pub.paused ? "Újraindítom" : "Szüneteltetem"}</button><button class="btn sm ${pub.test?"warn":"ghost"}" data-act="webTest" aria-pressed="${!!pub.test}">Tesztüzem: ${pub.test ? "BE" : "ki"}</button><button class="btn sm ${pub.live?"pri":"warn"}" data-act="webLive" aria-pressed="${!!pub.live}">${pub.live ? "Élesben fut ✓" : "Még teszt – élesítés"}</button><button class="btn sm pri" data-act="loyOpen">★ Pecsét / jutalom</button><a class="btn sm ghost" href="https://piacbufe83.hu/" target="_blank" rel="noopener">Rendelőoldal ↗</a></div>
       <div class="wbtop"><span class="small muted" style="font-weight:700">Elérhető most (koppints, ha elfogyott):</span>${WEB_ITEMS.map(([k,n]) => `<button class="wbchip ${so[k]?"off":""}" aria-pressed="${!!so[k]}" data-act="webSold" data-k="${k}">${so[k]?"Elfogyott: ":""}${esc(n)}</button>`).join("")}</div></section>`}
     <div class="wbgrid">${col("Új rendelések","new","#E8890C")}${col("Készül","accepted","var(--accent)")}${col("Kész – átvételre vár","ready","var(--fg)")}</div>
@@ -1377,6 +1565,7 @@ function moreView(){
   if(S.sub==="pw") return pwView();
   if(S.sub==="reqs"){ S.sub=null; S.tab="shift"; S.unOpen=true; return shiftView(); }
   if(S.sub==="settings") return settingsView();
+  if(S.sub==="bon") return bonView();
   const um = unreadMsgs(), rq = openReqs().length;
   return header() + `<div class="menu">
     ${canCash()?`<button data-act="goSub" data-sub="cash"><span class="grow">Kasszazárás<small>Záró egyenleg, kiadások, kártyás forgalom</small></span>›</button>`:""}
@@ -1384,6 +1573,7 @@ function moreView(){
     <button data-act="goSub" data-sub="temp"><span class="grow">Hőmérsékletnapló<small>Hűtők hőfoka nyitáskor</small></span>›</button>
     <button data-act="goSub" data-sub="msgs"><span class="grow">Üzenőfal<small>${um?`${um} olvasatlan`:"Közlemények"}</small></span>${um?`<span class="pill d">${um}</span>`:""}›</button>
     ${S.me?`<button data-act="goSub" data-sub="pw"><span class="grow">Jelszó módosítása<small>A saját belépési jelszavad (${esc(staffName(S.me))})</small></span>›</button>`:""}
+    ${BACKEND==="fb" ? `<button data-act="goSub" data-sub="bon"><span class="grow">Konyhai bonnyomtató<small>${prnOn() ? "Ez a tablet nyomtat" : (S.cfg.printer||{}).host ? "Beállítva · ez az eszköz nem nyomtat" : "Még nincs beállítva"}</small></span>›</button>` : ""}
     <button data-act="goSub" data-sub="settings"><span class="grow">Beállítások<small>${isAdmin()?"Kollégák, hűtők, zárva tartás":"Admin belépés"}</small></span>›</button>
   </div>`;
 }
@@ -1692,6 +1882,53 @@ async function saveCfg(patch){ const next = Object.assign({}, S.cfg, patch); nex
 const RO_FIELDS = new Set(["cashDate","tempDate","f.pinIn2","f.pinA","f.pinB","f.pinTrust","f.lgEm","f.lgPw"]);
 const RO_OK = new Set(["nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","sortMode","celebDemo","cashWeek","stockStep","msgOpen","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
 const A = {
+  /* pultos rendelés */
+  pultOpen(){ S.tab = "order"; S.sub = "pult"; pultS(); window.scrollTo(0,0); render(); },
+  pultBack(){ S.sub = "web"; render(); },
+  pultPick(d){ const it = MENU.find(m => m.id === d.id); if(!it) return; const Q = pultS();
+    if(((S.pub||{}).soldOut||{})[it.id]) toast(`${it.name}: elfogyottnak van jelölve, de felvehető.`);
+    Q.cur = it.id; Q.sel = newSel(it); Q.qty = 1; render(); setTimeout(() => { const e = $(".pcfg"); if(e && e.scrollIntoView) e.scrollIntoView({block:"nearest", behavior:"smooth"}); }, 0); },
+  pultPickNo(){ const Q = pultS(); Q.cur = null; Q.sel = null; render(); },
+  pultVar(d){ pultS().sel.v = d.k; render(); },
+  pultSauce(d){ const s = pultS().sel; s.sauces[d.k] = !s.sauces[d.k]; render(); },
+  pultCheese(d){ pultS().sel.cheese = d.k; render(); },
+  pultExtra(d){ const s = pultS().sel; s.extras[d.k] = !s.extras[d.k]; render(); },
+  pultWo(d){ const s = pultS().sel; s.without[d.k] = !s.without[d.k]; render(); },
+  pultHot(d){ pultS().sel.hot = +d.k; render(); },
+  pultQty(d){ const Q = pultS(); Q.qty = Math.max(1, Math.min(20, Q.qty + (+d.d))); render(); },
+  pultAdd(){ const Q = pultS(), it = MENU.find(m => m.id === Q.cur); if(!it) return; const s = Q.sel;
+    Q.cart.push({id: it.id, name: pultNm(it, s), opts: opts(it, s).slice(0, 8), unit: unit(it, s), qty: Q.qty});
+    Q.cur = null; Q.sel = null; Q.qty = 1; render(); },
+  pultDel(d){ pultS().cart.splice(+d.i, 1); render(); },
+  pultEat(d){ pultS().eat = d.k; render(); },
+  async pultSend(){ const Q = pultS(); if(!Q.cart.length || Q.sending) return;
+    if(!Q.eat) return toast("Válaszd ki: helyben vagy elvitel.");
+    if(Q.cur) return toast("Előbb add hozzá (vagy Mégse) a nyitott tételt.");
+    const now = Date.now(), doc = { no: pultNo(), at: now, name: String(Q.name||"").trim().slice(0, 40) || "Pult", phone: "", eat: Q.eat, when: "asap", src: "pult",
+      items: Q.cart.map(r => ({id: r.id, name: r.name, opts: r.opts, unit: r.unit, qty: r.qty})),
+      total: Q.cart.reduce((a, r) => a + r.unit * r.qty, 0), qtyTotal: Q.cart.reduce((a, r) => a + r.qty, 0),
+      status: "accepted", acceptedAt: now, acceptedBy: S.me, loyal: false };
+    const id = db.collection("weborders").doc().id;
+    Q.sending = true; render();
+    try{ await write("weborders/" + id, r => r.set(doc)); }
+    catch(e){ Q.sending = false; render(); return; }
+    S.pult = null; pultS(); render();
+    toast(`#${doc.no} felvéve${(S.cfg.printer||{}).host ? " – a bon nyomtatódik." : "."}`, 4500);
+    bonAuto(); },
+  /* konyhai bon */
+  async bonRe(d){ await enqueue("bonprn", () => bonPrint(d.id, true)); },
+  async prnToggle(){ if(!PRN()) return toast("Nyomtatni csak az androidos appból lehet.");
+    const on = !prnDev(); if(on){ ls.set("pb.prnOn", "1"); ls.set("pb.prnSince", String(Date.now())); } else ls.del("pb.prnOn");
+    render(); toast(on ? "Ez az eszköz mostantól nyomtatja a konyhai bont." : "Ez az eszköz nem nyomtat bont."); if(on) bonAuto(); },
+  async prnTest(){ try{ await prnSend(bonTestBytes()); toast("Próbabon elküldve a nyomtatóra."); }catch(e){ toast("Nem sikerült: " + ((e && (e.message || e.errorMessage)) || e), 8000); } },
+  async prnAcc(d){ if(!isAdmin()) return; await saveCfg({printer: Object.assign({}, prnCfg(), {acc: d.v === "1"})}); },
+  async prnSave(){ if(!isAdmin()) return; const c = prnCfg();
+    const host = String(S.f.prnHost ?? c.host).trim(), port = Math.round(num(S.f.prnPort ?? c.port)) || 9100, cp = Math.round(num(S.f.prnCp ?? c.cp));
+    if(host && !/^(\d{1,3}\.){3}\d{1,3}$/.test(host) && !/^[a-z0-9.-]+$/i.test(host)) return toast("Az IP-cím így néz ki: 192.168.1.50");
+    if(port < 1 || port > 65535) return toast("A port 1 és 65535 közötti szám (általában 9100).");
+    if(cp < 0 || cp > 255) return toast("A kódlap 0 és 255 közötti szám (általában 18).");
+    S.f.prnHost = S.f.prnPort = S.f.prnCp = undefined;
+    await saveCfg({printer: Object.assign({}, c, {host, port, cp})}); toast(host ? "Nyomtató mentve. Nyomtass próbabont!" : "Nyomtató IP-címe törölve."); },
   webOpen(d){ S.tab = "order"; S.sub = "web"; if(d && d.id) S.snooze["web-"+d.id] = Date.now() + 90000; S.alarmFor = null; renderAlarm(); window.scrollTo(0,0); render(); },
   webBack(){ S.sub = null; render(); },
   loyOpen(){ S.tab = "order"; S.sub = "loy"; S.loy = null; window.scrollTo(0,0); render(); },
@@ -2299,7 +2536,7 @@ function onBack(){
 function wire(){
   const err = () => {};
   const cfgErr = e => { if(BACKEND==="fb" && e && e.code === "permission-denied"){ S.noAccess = true; S.dbOk = true; render(); } };
-  db.doc(cfgRef).onSnapshot(s => { S.noAccess = false; if(s.exists){ const d = s.data(); S.cfg = {staff:d.staff||[], fridges:d.fridges||[], openDays:d.openDays||[], closedDays:d.closedDays||[], adminPin:d.adminPin||"", itemOrder:d.itemOrder||[], pinned:d.pinned||[], allTime:d.allTime||null, yearTop:d.yearTop||null, emails:d.emails||[]}; resolveMe();
+  db.doc(cfgRef).onSnapshot(s => { S.noAccess = false; if(s.exists){ const d = s.data(); S.cfg = {staff:d.staff||[], fridges:d.fridges||[], openDays:d.openDays||[], closedDays:d.closedDays||[], adminPin:d.adminPin||"", itemOrder:d.itemOrder||[], pinned:d.pinned||[], allTime:d.allTime||null, yearTop:d.yearTop||null, emails:d.emails||[], printer:d.printer||null}; resolveMe();
     if(BACKEND==="fb" && !ensuredOwner && S.cfg.staff.length && !S.cfg.staff.some(x=>roleOf(x)==="owner")){ ensuredOwner = true; saveCfg({staff:[...S.cfg.staff, {id:"admin", name:"Admin", role:"owner", admin:true, active:true}]}).catch(()=>{}); }
     if(BACKEND==="fb" && S.authEmail === SHOP_EMAIL() && S.cfg.staff.length && !(S.cfg.emails||[]).length && staffEmails(S.cfg.staff).length) saveCfg({}).catch(()=>{}); } S.dbOk = true; render(); }, cfgErr);
   db.doc("config/drive").onSnapshot(s => { const d = s.exists ? Object.assign({}, s.data()) : null;
@@ -2310,7 +2547,7 @@ function wire(){
     const d0 = new Date(); d0.setHours(0,0,0,0);
     db.collection("weborders").where("at", ">=", d0.getTime()).orderBy("at", "asc").onSnapshot(q => { const had = new Set((S.web||[]).map(o=>o.id)), wasNew = new Set((S.web||[]).filter(o=>o.status==="new").map(o=>o.id)); S.web = q.docs.map(x=>({id:x.id, ...x.data()}));
       if(webLoaded) S.web.filter(o => o.status === "cancelled" && wasNew.has(o.id)).forEach(o => toast(`#${o.no}${o.parent?" pótrendelését":""} a vásárló törölte.`, 6000));
-      if(webLoaded && S.web.some(o => o.status === "new" && !had.has(o.id))) alarmTick(); webLoaded = true; render(); }, err);
+      if(webLoaded && S.web.some(o => o.status === "new" && !had.has(o.id))) alarmTick(); webLoaded = true; render(); bonAuto(); }, err);
     db.doc("public/menu").onSnapshot(s => { S.pub = s.exists ? (s.data()||{}) : {}; pubSync(); if(S.sub==="web") render(); }, err);
     db.doc("config/phones").onSnapshot(s => { S.phones = s.exists ? (s.data()||{}) : {}; if(S.sub==="web") render(); }, err);
   }

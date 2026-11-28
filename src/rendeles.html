@@ -120,6 +120,7 @@ h3 small{font-weight:500;color:var(--muted);font-size:13px}
 <script>
 "use strict";
 const PHONE = "+36705550997", PHONE_TXT = "+36 70 555 0997", OPEN_FROM = 6*60, OPEN_TO = 11*60, LAST_ORDER = 10*60+45, MAX_QTY = 10;
+/*@menu*/
 const SZ = [{k:"psajt",n:"Plusz sajt",p:200},{k:"lhagyma",n:"Lila hagyma",p:100}];
 const MENU = [
   {id:"mh",cat:"Melegszendvics",name:"Húsos melegszendvics",sub:"friss, ropogósra sütve",price:950,kind:"sandwich",extras:SZ,hot:1},
@@ -134,6 +135,19 @@ const MENU = [
   {id:"av",cat:"Tea, üdítő, víz",name:"Ásványvíz 0,5 l",sub:"300 Ft + 50 Ft palack",kind:"bottle",varTitle:"Melyiket kéred?",grid:2,vars:[{k:"sz",n:"Szénsavas",p:350},{k:"sm",n:"Szénsavmentes",p:350}],note:"300 Ft + 50 Ft palack"}
 ];
 const HOT = ["Nem csípős","csípős","közepesen csípős","nagyon csípős"];
+function newSel(it){ return {v: it.vars ? it.vars[0].k : null, extras:{}, cheese:"none", sauces:{}, without:{}, note:"", hot:0}; }
+function unit(it, s){ let p = it.vars ? it.vars.find(x=>x.k===s.v).p : it.price;
+  (it.extras||[]).forEach(e => { if(s.extras[e.k]) p += e.p; }); if(it.cheese) p += it.cheese.find(c=>c.k===s.cheese).p; return p; }
+function opts(it, s){ const o = [];
+  if(it.vars && it.nameVar === undefined){ const n = it.vars.find(x=>x.k===s.v).n; o.push(it.keep ? n : n.toLowerCase()); }
+  if(it.sauce){ const x = ["Ketchup","Mustár","Majonéz"].filter(k=>s.sauces[k]); if(x.length) o.push("szósz: " + x.join(" + ").toLowerCase()); }
+  if(it.cheese && s.cheese!=="none") o.push(it.cheese.find(c=>c.k===s.cheese).n.toLowerCase());
+  (it.extras||[]).forEach(e => { if(s.extras[e.k]) o.push(e.n.toLowerCase()); });
+  if(it.ingr){ const w = it.ingr.filter(x=>s.without[x]); if(w.length) o.push(w.map(x=>x.toLowerCase()).join(", ") + " nélkül"); }
+  if(s.note && s.note.trim()) o.push("„" + s.note.trim().slice(0,80) + "”");
+  if(s.hot) o.push(HOT[s.hot]);
+  return o; }
+/*@menu-vége*/
 const TINT = {sandwich:"#FCEFD0",burger:"#F6E2D3",hotdog:"#F9E3C4",cup:"#E3EFE8",bottle:"#DDEAF2"};
 const ICON = {
   sandwich:'<path d="M3 9l9-5 9 5"/><path d="M3 9h18v3H3z"/><path d="M4 12l1 6h14l1-6"/><path d="M8 15h8"/>',
@@ -175,18 +189,6 @@ const S = {
 let db = null, unsubOrder = null;
 
 /* ---------- prices & options ---------- */
-function newSel(it){ return {v: it.vars ? it.vars[0].k : null, extras:{}, cheese:"none", sauces:{}, without:{}, note:"", hot:0}; }
-function unit(it, s){ let p = it.vars ? it.vars.find(x=>x.k===s.v).p : it.price;
-  (it.extras||[]).forEach(e => { if(s.extras[e.k]) p += e.p; }); if(it.cheese) p += it.cheese.find(c=>c.k===s.cheese).p; return p; }
-function opts(it, s){ const o = [];
-  if(it.vars && it.nameVar === undefined){ const n = it.vars.find(x=>x.k===s.v).n; o.push(it.keep ? n : n.toLowerCase()); }
-  if(it.sauce){ const x = ["Ketchup","Mustár","Majonéz"].filter(k=>s.sauces[k]); if(x.length) o.push("szósz: " + x.join(" + ").toLowerCase()); }
-  if(it.cheese && s.cheese!=="none") o.push(it.cheese.find(c=>c.k===s.cheese).n.toLowerCase());
-  (it.extras||[]).forEach(e => { if(s.extras[e.k]) o.push(e.n.toLowerCase()); });
-  if(it.ingr){ const w = it.ingr.filter(x=>s.without[x]); if(w.length) o.push(w.map(x=>x.toLowerCase()).join(", ") + " nélkül"); }
-  if(s.note && s.note.trim()) o.push("„" + s.note.trim().slice(0,80) + "”");
-  if(s.hot) o.push(HOT[s.hot]);
-  return o; }
 const canAdd = o => !!o && ["new","accepted"].includes(o.status) && !o.parent;
 const addIds = () => lsJ("pb.adds", {})[S.orderId] || [];
 const addDocs = () => addIds().map(id => S.adds[id] && Object.assign({id}, S.adds[id])).filter(Boolean);

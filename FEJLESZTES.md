@@ -1,6 +1,6 @@
 # Piac Büfé app – fejlesztési leírás (átadás új sessionnek)
 
-Utoljára frissítve: 2026-11-18. Ezt a fájlt **minden új fejlesztési session elején el kell olvasni.**
+Utoljára frissítve: 2026-11-28. Ezt a fájlt **minden új fejlesztési session elején el kell olvasni.**
 Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció **magyarul** folyik, közérthetően (nem programozó).
 
 ---
@@ -27,9 +27,11 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
 |---|---|
 | Az app teljes forrása (egy fájl) | `src/app.html` |
 | Vásárlói rendelőoldal | `src/rendeles.html` |
+| **Étlap (árak, opciók) – egyetlen forrás** | `src/menu.js` → a build bemásolja a két HTML `/*@menu*/ … /*@menu-vége*/` részébe. Árat csak itt kell módosítani! |
 | Build | `python3 build.py` → `www/index.html`, `www/rendeles.html`, `www/sw.js`, `www/version.json`, `www/offline.html` |
 | Adatbázis-szabályok | `firestore.rules`. Kézzel kell bemásolni a Firebase konzolba (Firestore → Rules → Publish)! |
 | Google Táblázat-export (kasszazárás) | `google-tablazat.gs` (Apps Script, dátum szerint frissíti a sort) |
+| Konyhai bonnyomtató, natív rész | `android/app/src/main/java/hu/piacbufe/crm/BonPrinterPlugin.java` (nyers TCP, 9100-as port) |
 | Android | `android/` (Capacitor), ikonok: `resources/` + `android/app/src/main/res/mipmap-*` |
 | Build és kiadás | `.github/workflows/build.yml`: teszt, APK, GitHub Pages |
 
@@ -53,6 +55,8 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
   A mock rögzített dátuma: 2026-10-30, péntek. Belépés: `#lgPw` = `titok`, majd `pickMe`.
 - Szintaxis-ellenőrzés: a `www/index.html` legnagyobb `<script>` blokkja → `node --check`.
 - Playwright: az `aria-disabled` gombokra `{force:true}` kell.
+- Pultos rendelés + bon: `test/t70.js` (álnyomtató: `window.__bonPrinter`).
+- A nem-main ágakon a CI le is fordítja az androidos appot (debug), így a natív hiba még kiadás előtt kiderül.
 
 ## 4. Jogosultságok
 
@@ -91,6 +95,13 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
 - **Italok:**
   - Ásványvíz: szénsavas / szénsavmentes, „300 Ft + 50 Ft palack”.
   - Üdítő: „600 Ft + 50 Ft palack”.
+- **Pultos rendelés + konyhai bon (`konyhai-bon` ág):**
+  - Nyomtató: **Equip 351004**, Wi-Fi, ESC/POS, 80 mm. Az app a tabletről nyers TCP-n küldi (alapból 9100-as port), ehhez kell a natív `BonPrinter` bővítmény → csak androidos appból nyomtat, böngészőből nem.
+  - Beállítás: Több → Konyhai bonnyomtató. IP/port/ékezet közös (`config/main.printer`, csak admin); „Ez az eszköz nyomtat bont” eszközönként (`localStorage pb.prnOn`).
+  - Ékezetek: CP852, `ESC t 18` (állítható). Ha hibás, „Ékezet nélkül” mód.
+  - Pultos rendelés: Rendelés → Online rendelések → „＋ Pultos rendelés”. A `weborders`-be kerül `src:"pult"`, `status:"accepted"`, telefonszám nélkül, és a táblán a Készül oszlopban jelenik meg.
+  - Bon mindig kimegy elfogadott rendelésnél (pult, online, pótrendelés). A nyomtató-tablet „lefoglalja” (`bonAt`/`bonBy`, tranzakció), így két tabletről sem jön ki duplán. Hibánál `bonErr`, a kártyán „Bon nem jött ki” jelzés és „Bon nyomtatása” gomb.
+  - A bonon nincs ár, felirata: „KONYHAI BON – NEM NYUGTA”.
 - **Megjelenés:**
   - Ikon fekete háttérrel, nagy logóval (`resources/logo-hires.png`).
   - Betöltéskor lüktető logó (`www/logo.png`).
@@ -100,11 +111,7 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
 - **E-mailes belépés:** kiadva. Ellenőrizni kell, hogy a `firestore.rules` be van-e másolva a Firebase konzolba. Ha mindenki átállt, a közös fiókos névválasztós belépés kivezethető.
 - **Készlet-hiba:** Tamás szerint új termék felvételekor egyes régi tételek „bevitt adata” törlődik. Próbában nem jött elő, még várjuk a választ, melyik adat tűnik el és mikor.
 - **Olvasó fiókoknál az üzenőfal elrejtése:** feljegyezve, nincs megépítve.
-- **Konyhai bonnyomtató** pultos rendelésfelvételhez: két androidos tablet, egy nyomtató, ESC/POS.
-  - Javasolt típus: **Equip 351004** (Wi-Fi, magyar bolt) vagy **MUNBYN 80 mm USB+LAN** (Amazon.de).
-  - Papír: 80×80 mm.
-  - A bonon felirat: „KONYHAI BON – NEM NYUGTA”.
-  - Akkor építjük meg, ha a nyomtató megvan.
+- **Konyhai bonnyomtató + pultos rendelés:** elkészült a `konyhai-bon` ágon (2026-11-28), még NINCS kiadva. Kiadás után **új APK kell** (natív bővítmény).
 - **Adatvédelmi szöveg** (törzsvásárlói program): könyvelővel vagy jogásszal érdemes átnézetni.
 
 ## 7. Firestore-gyűjtemények (röviden)

@@ -3,6 +3,13 @@
 src/app.html is the single source; it also runs unchanged as the claude.ai artifact."""
 import hashlib, json, pathlib, re
 root = pathlib.Path(__file__).parent
+# közös étlap: src/menu.js → a két forrásfájl /*@menu*/ … /*@menu-vége*/ része (így a két oldal ára mindig egyezik)
+menu = "\n".join(l for l in (root / "src/menu.js").read_text(encoding="utf-8").strip().split("\n") if not l.startswith("//"))
+for name in ["src/app.html", "src/rendeles.html"]:
+    f = root / name; t = f.read_text(encoding="utf-8")
+    n, k = re.subn(r"/\*@menu\*/.*?/\*@menu-vége\*/", lambda m: "/*@menu*/\n" + menu + "\n/*@menu-vége*/", t, flags=re.S)
+    if k != 1: raise SystemExit(f"{name}: hiányzik a /*@menu*/ … /*@menu-vége*/ jelölés")
+    if n != t: f.write_text(n, encoding="utf-8"); print("étlap frissítve:", name)
 src = (root / "src/app.html").read_text(encoding="utf-8")
 ver = hashlib.sha1(src.encode()).hexdigest()[:10]
 head = f'''<!doctype html>
