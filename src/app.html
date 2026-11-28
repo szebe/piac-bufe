@@ -1280,7 +1280,8 @@ setInterval(() => {
   // ha az app előtérben van, az app szól (pontosan egyszer), ezért a telefonos értesítést lemondjuk – így nem szól kétszer
   if(!tmr.ring && !tmr.nOff && vis && tmr.end - Date.now() < 1500){ tmr.nOff = true; const ln = LN(); if(ln) ln.cancel({notifications: [{id: TMR_NID}]}).catch(()=>{}); }
   if(!tmr.ring && Date.now() >= tmr.end){ tmr.ring = true; tmr.ringAt = Date.now(); if(tmr.nOff || !LN()) tmrPlay(); if(S.tab === "home") render(); }
-  if(tmr.ring){ if(Date.now() - tmr.ringAt > 15000){ tmr.ring = false; tmr.end = 0; tmr.total = 0; tmrSave(); if(S.tab === "home") render(); } return; }
+  // a „Lejárt!” addig látszik, amíg a hang szól (~1,9 mp)
+  if(tmr.ring){ if(Date.now() - tmr.ringAt > (tmrBuf ? tmrBuf.duration*1000 + 150 : 2100)){ tmr.ring = false; tmr.end = 0; tmr.total = 0; tmrSave(); if(S.tab === "home") render(); } return; }
   const c = document.getElementById("tmrClock"), b = document.getElementById("tmrBar");
   if(c) c.textContent = tmrFmt(tmrLeft()); if(b) b.style.width = tmrPct() + "%";
 }, 250);

@@ -20,15 +20,16 @@ t = await p.textContent('#tmrClock'); ok(/^2:2\d$/.test(t), '+1 perc hozzáadva:
 await p.screenshot({path:'shot71b.png'});
 ok(await p.evaluate(()=>updBusy()), 'futó időzítő alatt nincs automatikus app-frissítés (újratöltés)');
 // lejárat: előre tekerjük – egyszer szól, nem kell leállítani, magától visszaáll
-await p.evaluate(()=>{ unlockSound(); window.__tmrPlayed = 0; tmr.end = Date.now() + 300; }); await p.waitForTimeout(1500);
+await p.evaluate(()=>{ unlockSound(); window.__tmrPlayed = 0; tmr.end = Date.now() + 300; }); await p.waitForTimeout(700);
 ok(await p.isVisible('text=Lejárt!'), 'lejáratkor kiírja: Lejárt!');
 ok(!(await p.isVisible('text=Kész – leállítom')), 'nincs kötelező leállítás gomb');
 ok(await p.evaluate(()=>window.__tmrPlayed) === 1, 'a hang pontosan egyszer szólt');
 ok(await p.evaluate(()=>!!tmrBuf), 'a 2×4 pittyenés hangfájl betöltődött (nem a tartalék sípolás szól)');
 await p.screenshot({path:'shot71c.png'});
-await p.waitForTimeout(2500); ok(await p.evaluate(()=>window.__tmrPlayed) === 1, 'nem ismétli a hangot');
-await p.evaluate(()=>{ tmr.ringAt = Date.now() - 16000; }); await p.waitForTimeout(500);
-ok(!(await p.isVisible('text=Lejárt!')) && await p.evaluate(()=>!tmr.end && !localStorage.getItem('pb.tmrEnd')), '15 mp után magától alaphelyzetbe áll');
+await p.waitForTimeout(1000); ok(await p.isVisible('text=Lejárt!'), 'a hang alatt (kb. 1,5 mp-nél) még látszik a Lejárt!');
+await p.waitForTimeout(1200);
+ok(!(await p.isVisible('text=Lejárt!')) && await p.evaluate(()=>!tmr.end && !localStorage.getItem('pb.tmrEnd')), 'a hang végén (kb. 2 mp) eltűnik, alaphelyzet');
+await p.waitForTimeout(1500); ok(await p.evaluate(()=>window.__tmrPlayed) === 1, 'nem ismétli a hangot');
 // újraindítás után is megmarad
 await p.click('[data-act=tmrSet][data-s="120"]'); await p.waitForTimeout(200);
 await p.reload(); await p.waitForTimeout(500);
