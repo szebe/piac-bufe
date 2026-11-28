@@ -353,6 +353,12 @@ body.wide #app{max-width:1400px}
 .pitem.on{border:2px solid var(--accent);background:var(--accent-soft)}
 .pitem.off{opacity:.55;border-style:dashed}
 .pchips{display:flex;flex-wrap:wrap;gap:6px}
+.pneed{border:2px solid var(--danger);border-radius:14px;padding:10px;background:#FBE3DE;animation:pshake .35s ease-in-out 2}
+.pneed .label{color:var(--danger);font-weight:800}
+.pneed .seg button.pflash{animation:pflash .5s ease-in-out 4}
+@keyframes pshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes pflash{0%,100%{background:var(--surface);color:var(--fg)}50%{background:var(--danger);color:#fff}}
+@media (prefers-reduced-motion:reduce){.pneed,.pneed .seg button.pflash{animation:none}}
 .pchip{border-radius:999px;padding:0 14px;min-height:42px;font-size:.92rem;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
 .pchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .pchip.no.on{background:var(--danger);border-color:var(--danger);text-decoration:line-through}
@@ -657,8 +663,8 @@ function pultView(){ const Q = pultS(), so = (S.pub || {}).soldOut || {};
   const prnLine = prnOn() ? "Ez a tablet nyomtatja a bont." : (S.cfg.printer || {}).host ? "A bont a nyomtatásra beállított tablet nyomtatja." : "Még nincs beállítva bonnyomtató (Több → Konyhai bonnyomtató).";
   const cart = `<section class="card pcart" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Pultos rendelés</h3>
     ${Q.cart.length ? `<div>${Q.cart.map((r, i) => `<div class="li" style="align-items:flex-start"><span class="grow"><b>${r.qty}× ${esc(r.name)}</b>${r.opts.length ? `<br><span class="small muted">${esc(r.opts.join(", "))}</span>` : ""}</span><span style="white-space:nowrap">${ft(r.unit * r.qty)}</span><button class="btn sm ghost" data-act="pultDel" data-i="${i}" aria-label="${esc(r.name)} törlése">✕</button></div>`).join("")}</div>` : `<div class="empty">Koppints egy ételre vagy italra.</div>`}
-    <span class="label">Helyben vagy elvitel? (kötelező)</span>
-    <div class="seg">${[["helyben","Helyben"],["elvitel","Elvitel"]].map(([k, l]) => `<button class="${Q.eat === k ? "on" : ""}" data-act="pultEat" data-k="${k}" aria-pressed="${Q.eat === k}">${l}</button>`).join("")}</div>
+    <div id="pultEatBox" class="${Q.eatErr ? "pneed" : ""}" style="display:flex;flex-direction:column;gap:6px"><span class="label">${Q.eatErr ? "Válaszd ki a folytatáshoz:" : "Helyben vagy elvitel? (kötelező)"}</span>
+    <div class="seg">${[["helyben","Helyben"],["elvitel","Elvitel"]].map(([k, l]) => `<button class="${Q.eat === k ? "on" : ""} ${Q.eatErr ? "pflash" : ""}" data-act="pultEat" data-k="${k}" aria-pressed="${Q.eat === k}">${l}</button>`).join("")}</div></div>
     <label class="field"><span>Név vagy jel (nem kötelező)</span><input id="pultName" maxlength="40" autocomplete="off" placeholder="pl. Kati, piros sapka" data-f="pult.name" value="${esc(Q.name || "")}"></label>
     <div>Összesen: <b>${ft(tot)}</b> · ${qn} tétel</div>
     <button class="btn pri" style="width:100%;min-height:56px;font-size:1.05rem" data-act="pultSend" ${Q.cart.length && !Q.sending ? "" : "disabled"}>${Q.sending ? "Mentés…" : "Rendelés felvétele"}</button>
@@ -2028,9 +2034,9 @@ const A = {
     Q.cart.push({id: it.id, name: pultNm(it, s), opts: opts(it, s).slice(0, 8), unit: unit(it, s), qty: Q.qty});
     Q.cur = null; Q.sel = null; Q.qty = 1; render(); },
   pultDel(d){ pultS().cart.splice(+d.i, 1); render(); },
-  pultEat(d){ pultS().eat = d.k; render(); },
+  pultEat(d){ const Q = pultS(); Q.eat = d.k; Q.eatErr = 0; render(); },
   async pultSend(){ const Q = pultS(); if(!Q.cart.length || Q.sending) return;
-    if(!Q.eat) return toast("Válaszd ki: helyben vagy elvitel.");
+    if(!Q.eat){ Q.eatErr = (Q.eatErr || 0) + 1; render(); const bx = $("#pultEatBox"); if(bx && bx.scrollIntoView) bx.scrollIntoView({block: "center", behavior: "smooth"}); try{ navigator.vibrate && navigator.vibrate(60); }catch(e){} return; }
     if(Q.cur) return toast("Előbb add hozzá (vagy Mégse) a nyitott tételt.");
     const now = Date.now(), doc = { no: pultNo(), at: now, name: String(Q.name||"").trim().slice(0, 40) || "Pult", phone: "", eat: Q.eat, when: "asap", src: "pult",
       items: Q.cart.map(r => ({id: r.id, name: r.name, opts: r.opts, unit: r.unit, qty: r.qty})),
