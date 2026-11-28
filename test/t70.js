@@ -54,8 +54,9 @@ await p.waitForTimeout(400);
 ok((await decode()).length === 1, 'új (el nem fogadott) online rendelés nem nyomtat');
 await p.evaluate(()=>{ S.alarmFor=null; renderAlarm(); A.webOpen(); }); await p.waitForTimeout(200);
 await p.click('[data-act=webPick][data-id=w1]'); await p.click('[data-act=webAccept][data-id=w1][data-m="10"]'); await p.waitForTimeout(800);
-pr = await decode(); ok(pr.length === 2 && /#512 HELYBEN/.test(pr[1].txt) && /kész kb\./.test(pr[1].txt) && /Online: Kovács Anna/.test(pr[1].txt), 'elfogadáskor kiment az online bon');
+pr = await decode(); ok(pr.length === 2 && /#512 HELYBEN/.test(pr[1].txt) && /kész kb\./.test(pr[1].txt) && /ONLINE RENDELÉS/.test(pr[1].txt) && /Név: Kovács Anna/.test(pr[1].txt), 'elfogadáskor kiment az online bon');
 console.log('----- BON 2 -----\n' + (pr[1]||{}).txt + '\n---------------');
+ok(await p.evaluate(()=>[...document.querySelectorAll('.srctag')].map(e=>e.textContent).sort().join(',')) === 'Online,Pult', 'a kártyákon látszik: Online / Pult címke');
 await p.screenshot({path:'shot70b.png', fullPage:true});
 
 // 3) hibás nyomtatás → jelzés, kézi újranyomtatás

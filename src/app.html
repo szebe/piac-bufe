@@ -353,6 +353,9 @@ body.wide #app{max-width:1400px}
 .pitem.on{border:2px solid var(--accent);background:var(--accent-soft)}
 .pitem.off{opacity:.55;border-style:dashed}
 .pchips{display:flex;flex-wrap:wrap;gap:6px}
+.srctag{display:inline-block;border-radius:6px;padding:2px 8px;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;align-self:center}
+.srctag.online{background:#DCE8FA;color:#1D4C8F}
+.srctag.pult{background:#E7E4DC;color:#3B3A36}
 .pneed{border:2px solid var(--danger);border-radius:14px;padding:10px;background:#FBE3DE;animation:pshake .35s ease-in-out 2}
 .pneed .label{color:var(--danger);font-weight:800}
 .pneed .seg button.pflash{animation:pflash .5s ease-in-out 4}
@@ -532,7 +535,7 @@ function bonBytes(o, opt){ opt = opt || {};
     k.center(1).bold(1).line("KONYHAI BON – NEM NYUGTA").bold(0).sep("=");
     if(o.parent) k.big(2).bold(1).line("PÓTRENDELÉS", 24).big(0).bold(0);
     k.big(2).bold(1).line(`#${o.no} ${o.eat === "helyben" ? "HELYBEN" : "ELVITEL"}`, 24).big(0).bold(0).center(0);
-    k.line(`${o.src === "pult" ? "Pult" : "Online"}: ${o.name || ""}`);
+    k.bold(1).line(o.src === "pult" ? "PULTOS RENDELÉS" : "ONLINE RENDELÉS").bold(0).line(`Név: ${o.name || ""}`);
     k.line(`Leadva ${bonHm(o.at)}${o.readyAt ? ` · kész kb. ${o.readyAt}` : o.when && o.when !== "asap" ? ` · átvétel ${o.when}` : ""}`);
     if(opt.re) k.bold(1).line("*** ÚJRANYOMTATÁS ***").bold(0);
     k.sep();
@@ -1141,9 +1144,9 @@ function webCard(o){ const ro = isReadonly(), pult = o.src === "pult", first = !
   grand = (o.total||0) + adds.filter(a => a.status !== "rejected" && a.status !== "cancelled").reduce((x,a) => x + (a.total||0), 0), mins = o.status==="accepted" && o.readyAt ? (() => { const [h,m] = o.readyAt.split(":").map(Number), d = new Date(); d.setHours(h,m,0,0); return Math.round((d - Date.now())/60000); })() : null;
   const placed = new Date(o.at), ph = String(o.phone||"");
   return `<article class="wbcard ${o.status==="new"||anyNew?"new":""}">
-    <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="wbno">#${esc(o.no)}</span><b>${esc(o.name)}</b><span class="wbeat ${o.eat==="helyben"?"h":""}">${o.eat==="helyben"?"Helyben":"Elvitel"}</span><span class="grow"></span>
+    <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="wbno">#${esc(o.no)}</span><span class="srctag ${pult ? "pult" : "online"}">${pult ? "Pult" : "Online"}</span><b>${esc(o.name)}</b><span class="wbeat ${o.eat==="helyben"?"h":""}">${o.eat==="helyben"?"Helyben":"Elvitel"}</span><span class="grow"></span>
       ${pult && o.status==="accepted" ? `<span class="wbtime">pult · ${placedHm(o)}</span>` : o.status==="accepted" ? `<span class="wbtime ${mins!=null&&mins<=3?"late":""}">kész kb. ${esc(o.readyAt)}${mins!=null ? ` · ${mins>0?mins+" perc":"most"}` : ""}</span>` : o.status==="ready" ? `<span class="wbtime">átvételre vár</span>` : `<span class="wbtime">${o.when==="asap" ? "mielőbb" : "átvétel " + esc(o.when)}</span>`}</div>
-    ${pult ? `<div class="small muted" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="pill" style="background:var(--surface2);color:var(--fg)">Pultos rendelés</span><span>· felvette ${esc(staffName(o.acceptedBy)||"")} ${placedHm(o)}-kor</span>${bonMini(o)}</div>` : `<div class="small muted" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><a href="tel:${esc(ph)}">${esc(ph.replace(/^\+36(\d\d)(\d{3})(\d{4})$/, "+36 $1 $2 $3"))}</a><span>· leadva ${placed.getHours()}:${pad(placed.getMinutes())}</span>
+    ${pult ? `<div class="small muted" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span>felvette ${esc(staffName(o.acceptedBy)||"")} ${placedHm(o)}-kor</span>${bonMini(o)}</div>` : `<div class="small muted" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><a href="tel:${esc(ph)}">${esc(ph.replace(/^\+36(\d\d)(\d{3})(\d{4})$/, "+36 $1 $2 $3"))}</a><span>· leadva ${placed.getHours()}:${pad(placed.getMinutes())}</span>
       ${first ? `<span class="pill" style="background:#FCEFD0;color:#7A4300">Első rendelés – hívd fel</span>` : `<span class="pill" style="background:var(--accent-soft);color:var(--accent)">Visszatérő vásárló</span>`}${bonMini(o)}</div>`}
     <div style="display:flex;flex-direction:column;gap:7px;border-top:1px dashed var(--line);padding-top:8px">${(o.items||[]).map(r => `<div style="display:flex;flex-direction:column;gap:3px"><div class="wbline"><span style="color:var(--accent)">${r.qty}×</span> ${esc(r.name)}</div>${webTags(r.opts)}</div>`).join("")}</div>
     ${adds.map(webAddBlock).join("")}
