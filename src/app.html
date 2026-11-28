@@ -1259,8 +1259,8 @@ function tmrSection(){ const run = tmrRun();
 async function tmrNotif(){ const ln = LN(); if(!ln) return;
   try{ await ln.cancel({notifications: [{id: TMR_NID}]}); }catch(e){}
   if(!tmrRun()) return;
-  try{ if(!nInit){ nInit = true; try{ await ln.requestPermissions(); }catch(e){} }
-    if(!tmrChan){ tmrChan = true; try{ await ln.createChannel({id:"idozito", name:"Időzítő", description:"Lejárt az időzítő – 2 × 4 pittyenés", importance:5, visibility:1, vibration:true, sound:"idozito_pittyeges.mp3"}); }catch(e){} }
+  // a többi emlékeztető „alarm” csatornájához (és a megszokott hangjához) nem nyúlunk; az időzítőnek saját csatornája van
+  try{ if(!tmrChan){ tmrChan = true; try{ await ln.requestPermissions(); }catch(e){} try{ await ln.createChannel({id:"idozito", name:"Időzítő", description:"Lejárt az időzítő – 2 × 4 pittyenés", importance:5, visibility:1, vibration:true, sound:"idozito_pittyeges.mp3"}); }catch(e){} }
     await ln.schedule({notifications: [{id: TMR_NID, title: "⏱ Lejárt az időzítő", body: `${tmrFmt(tmr.total)} letelt.`, channelId: "idozito", sound: "idozito_pittyeges.mp3", autoCancel: true, schedule: {at: new Date(tmr.end), allowWhileIdle: true}}]}); }catch(e){} }
 function tmrSave(){ if(tmr.end){ ls.set("pb.tmrEnd", String(tmr.end)); ls.set("pb.tmrTot", String(tmr.total)); } else { ls.del("pb.tmrEnd"); ls.del("pb.tmrTot"); } }
 function tmrStart(sec){ tmr.ring = false; tmr.nOff = false; tmr.total = sec; tmr.end = Date.now() + sec*1000; tmrSave(); render(); tmrNotif(); tmrLoad(); }
