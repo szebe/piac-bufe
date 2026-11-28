@@ -55,6 +55,7 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
   A mock rögzített dátuma: 2026-10-30, péntek. Belépés: `#lgPw` = `titok`, majd `pickMe`.
 - Szintaxis-ellenőrzés: a `www/index.html` legnagyobb `<script>` blokkja → `node --check`.
 - Playwright: az `aria-disabled` gombokra `{force:true}` kell.
+- Időzítő: `test/t71.js`.
 - Pultos rendelés + bon: `test/t70.js` (álnyomtató: `window.__bonPrinter`).
 - A nem-main ágakon a CI le is fordítja az androidos appot (debug), így a natív hiba még kiadás előtt kiderül.
 
@@ -102,6 +103,7 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
   - Pultos rendelés: Rendelés → Online rendelések → „＋ Pultos rendelés”. A `weborders`-be kerül `src:"pult"`, `status:"accepted"`, telefonszám nélkül, és a táblán a Készül oszlopban jelenik meg.
   - Bon mindig kimegy elfogadott rendelésnél (pult, online, pótrendelés). A nyomtató-tablet „lefoglalja” (`bonAt`/`bonBy`, tranzakció), így két tabletről sem jön ki duplán. Hibánál `bonErr`, a kártyán „Bon nem jött ki” jelzés és „Bon nyomtatása” gomb.
   - A bonon nincs ár, felirata: „KONYHAI BON – NEM NYUGTA”.
+- **Időzítő a Főoldalon (`idozito` ág, még nincs kiadva):** a Főoldal tetején, a régi fagyasztó helyén. 1 perc / 1,5 perc / 2 perc / +1 perc (futás közben hozzáad, állásból 1 percet indít). Eszközönként működik (`localStorage pb.tmrEnd`), újratöltés után is fut. Lejáratkor sípol és rezeg (max. 3 percig), és telefonos értesítést is küld (értesítés-azonosító: 9001, a többi emlékeztető átütemezése nem törli). Futás közben nincs automatikus app-frissítés. A fagyasztó a Főoldal legaljára került. Teszt: `test/t71.js`.
 - **Megjelenés:**
   - Ikon fekete háttérrel, nagy logóval (`resources/logo-hires.png`).
   - Betöltéskor lüktető logó (`www/logo.png`).

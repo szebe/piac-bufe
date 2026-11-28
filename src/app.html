@@ -337,6 +337,16 @@ body.wide #app{max-width:1400px}
 .wbchip.off{background:var(--surface2);color:var(--muted);border-style:dashed;text-decoration:line-through}
 .wbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
 .pultgrid{display:grid;gap:12px;align-items:start}
+.tmrbox{display:flex;flex-direction:column;gap:10px}
+.tmrbtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tmrbtns .btn{min-height:56px;padding:0 4px;font-size:1rem}
+.tmrclock{font:800 2.2rem/1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent)}
+.tmrbar{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.tmrbar span{display:block;height:100%;background:var(--accent);transition:width .25s linear}
+.tmrbox.ring{border:3px solid var(--danger);animation:tmrPulse 1s ease-in-out infinite}
+.tmrbox.ring .tmrclock{color:var(--danger)}
+@keyframes tmrPulse{50%{background:#FBE3DE}}
+@media (prefers-reduced-motion:reduce){.tmrbox.ring{animation:none}}
 @media (min-width:900px){ body.wide .pultgrid{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr)} body.wide .pcart{position:sticky;top:10px} }
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .pitem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:68px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
@@ -813,7 +823,7 @@ async function nativeSched(){ nCleared = false;
   const sig = JSON.stringify(sel); if(sig === nSig) return; nBusy = true;
   try{
     if(!nInit){ nInit = true; try{ await ln.requestPermissions(); }catch(e){} try{ await ln.createChannel({id:"alarm", name:"Riasztások", importance:5, visibility:1, vibration:true}); }catch(e){} }
-    const pend = await ln.getPending(); if(pend && pend.notifications && pend.notifications.length) await ln.cancel({notifications: pend.notifications.map(n => ({id:n.id}))});
+    const pend = await ln.getPending(), old = ((pend && pend.notifications) || []).filter(n => n.id !== TMR_NID); if(old.length) await ln.cancel({notifications: old.map(n => ({id:n.id}))});
     if(sel.length) await ln.schedule({notifications: sel.map((n, i) => ({id: i + 1, title: n.title, body: n.body, channelId: "alarm", schedule: {at: new Date(n.at), allowWhileIdle: true}}))});
     nSig = sig;
   }catch(e){ console.warn("notif", e); }
@@ -1221,6 +1231,38 @@ function bakeryBox(){
   }
   return out;
 }
+/* ---------- konyhai időzítő a Főoldalon (eszközönként, nem szinkronizál) ---------- */
+const TMR_NID = 9001;
+const tmr = { end: +(ls.get("pb.tmrEnd") || 0), total: +(ls.get("pb.tmrTot") || 0), ring: false, ringAt: 0 };
+if(tmr.end && tmr.end < Date.now() - 10*60000){ tmr.end = 0; ls.del("pb.tmrEnd"); }
+const tmrRun = () => tmr.end > Date.now() && !tmr.ring;
+const tmrLeft = () => Math.max(0, Math.ceil((tmr.end - Date.now()) / 1000));
+const tmrFmt = s => Math.floor(s / 60) + ":" + pad(s % 60);
+const tmrPct = () => tmr.total ? Math.max(0, Math.min(100, 100 * (tmr.end - Date.now()) / (tmr.total * 1000))) : 0;
+function tmrSection(){ const run = tmrRun();
+  if(tmr.ring) return `<section class="card tmrbox ring" aria-label="Időzítő" role="alert"><div class="row"><b class="grow">⏱ Időzítő</b><span class="tmrclock">Lejárt!</span></div>
+    <button class="btn dng" style="width:100%;min-height:64px;font-size:1.2rem" data-act="tmrStop">Kész – leállítom</button></section>`;
+  return `<section class="card tmrbox ${run ? "run" : ""}" aria-label="Időzítő">
+    <div class="row"><b class="grow">⏱ Időzítő</b>${run ? `<span class="tmrclock" id="tmrClock">${tmrFmt(tmrLeft())}</span>` : ""}</div>
+    ${run ? `<div class="tmrbar" aria-hidden="true"><span id="tmrBar" style="width:${tmrPct()}%"></span></div>` : ""}
+    <div class="tmrbtns">${[[60,"1 perc"],[90,"1,5 perc"],[120,"2 perc"]].map(([s, l]) => `<button class="btn ${run ? "ghost" : "pri"}" data-act="tmrSet" data-s="${s}">${l}</button>`).join("")}<button class="btn ${run ? "pri" : "ghost"}" data-act="tmrAdd" aria-label="Plusz egy perc">+1 perc</button></div>
+    ${run ? `<button class="btn sm ghost" style="align-self:flex-end" data-act="tmrStop">Leállítás</button>` : ""}</section>`; }
+async function tmrNotif(){ const ln = LN(); if(!ln) return;
+  try{ await ln.cancel({notifications: [{id: TMR_NID}]}); }catch(e){}
+  if(!tmrRun()) return;
+  try{ if(!nInit){ nInit = true; try{ await ln.requestPermissions(); }catch(e){} try{ await ln.createChannel({id:"alarm", name:"Riasztások", importance:5, visibility:1, vibration:true}); }catch(e){} }
+    await ln.schedule({notifications: [{id: TMR_NID, title: "⏱ Lejárt az időzítő", body: `${tmrFmt(tmr.total)} letelt.`, channelId: "alarm", schedule: {at: new Date(tmr.end), allowWhileIdle: true}}]}); }catch(e){} }
+function tmrSave(){ if(tmr.end){ ls.set("pb.tmrEnd", String(tmr.end)); ls.set("pb.tmrTot", String(tmr.total)); } else { ls.del("pb.tmrEnd"); ls.del("pb.tmrTot"); } }
+function tmrStart(sec){ tmr.ring = false; tmr.total = sec; tmr.end = Date.now() + sec*1000; tmrSave(); render(); tmrNotif(); }
+let tmrLastBeep = 0;
+setInterval(() => {
+  if(!tmr.end) return;
+  if(!tmr.ring && Date.now() >= tmr.end){ tmr.ring = true; tmr.ringAt = Date.now(); tmrLastBeep = 0; if(S.tab === "home") render(); }
+  if(tmr.ring){ if(Date.now() - tmrLastBeep > 2500){ tmrLastBeep = Date.now(); beep(); }
+    if(Date.now() - tmr.ringAt > 3*60000){ tmr.ring = false; tmr.end = 0; tmrSave(); if(S.tab === "home") render(); } return; }
+  const c = document.getElementById("tmrClock"), b = document.getElementById("tmrBar");
+  if(c) c.textContent = tmrFmt(tmrLeft()); if(b) b.style.width = tmrPct() + "%";
+}, 250);
 function homeView(){ return homeViewInner() + (S.cashPop && S.cashPop.home ? cashPopView() : ""); }
 function sevenDayCard(){
   const rows = []; let sum = 0;
@@ -1287,7 +1329,7 @@ function homeViewInner(){
   const shift = shiftOf(today());
   return header() + `<div class="stack">
     ${lp ? `<section class="card invcta"><div class="label">Ma leltárnap</div><h3 style="margin:2px 0 4px">${esc(lt.name)}</h3><div class="small">${lt.items.length} tételből <b>${lp}</b> van hátra.</div><button class="btn pri" style="width:100%;margin-top:10px;font-size:1.1rem" data-act="invStart">Leltár indítása</button></section>` : ""}
-    ${freezerSection()}
+    ${tmrSection()}
     ${bakeryBox()}
     ${(()=>{ if(!cashClosedToday() || !isOwnerish()) return ""; const tc = S.cash.find(x=>x.date===today()), wa = (tc && tc.wdAfter) || [], s2 = wa.reduce((a,e)=>a+num(e.amt),0);
       return `<section class="card"><div class="row"><span class="grow"><b>Pénzkivét zárás után</b><br><span class="small muted">${wa.length ? `${wa.length} tétel · ${ft(s2)}` : "a kassza már le van zárva"}</span></span><button class="btn sm pri" data-act="homeWdAfter">+ Pénzkivét</button></div></section>`; })()}
@@ -1306,6 +1348,7 @@ function homeViewInner(){
     ${shiftBars()}
     <section class="card"><div class="row"><span class="grow small muted">Ha a telefon képernyője ébren marad, az emlékeztető biztosan megszólal.</span><button class="btn sm" data-act="wake">${S.wake?"Ébren tartva ✓":"Ébren tartás"}</button></div></section>
     ${(()=>{ const d = bakeDoc(today()); return d && d.remaining && d.sold ? `<section class="shiftbar bakebar"><span class="label">Ma fogyott</span><span class="small">${bakeLine(d.sold)}</span></section>` : ""; })()}
+    ${freezerSection()}
   </div>`;
 }
 
@@ -1880,8 +1923,12 @@ function settingsView(){
 const cfgRef = "config/main";
 async function saveCfg(patch){ const next = Object.assign({}, S.cfg, patch); next.emails = staffEmails(next.staff); S.cfg = next; render(); await write(cfgRef, r => r.set(next)); }
 const RO_FIELDS = new Set(["cashDate","tempDate","f.pinIn2","f.pinA","f.pinB","f.pinTrust","f.lgEm","f.lgPw"]);
-const RO_OK = new Set(["nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","sortMode","celebDemo","cashWeek","stockStep","msgOpen","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
+const RO_OK = new Set(["tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","sortMode","celebDemo","cashWeek","stockStep","msgOpen","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
 const A = {
+  /* időzítő */
+  tmrSet(d){ tmrStart(+d.s); },
+  tmrAdd(){ if(tmrRun()){ tmr.end += 60000; tmr.total += 60; tmrSave(); render(); tmrNotif(); } else tmrStart(60); },
+  tmrStop(){ tmr.ring = false; tmr.end = 0; tmr.total = 0; tmrSave(); render(); tmrNotif(); },
   /* pultos rendelés */
   pultOpen(){ S.tab = "order"; S.sub = "pult"; pultS(); window.scrollTo(0,0); render(); },
   pultBack(){ S.sub = "web"; render(); },
@@ -2646,7 +2693,7 @@ document.addEventListener("touchend", e => { if(!wkSw) return; const t = e.chang
 const UPD = { newVer:false, target:"", lastTouch:Date.now() };
 function updReload(){ const v = UPD.target || ""; try{ if(sessionStorage.getItem("bufe.updTry") === v && v){ UPD.auto = false; } sessionStorage.setItem("bufe.updTry", v); }catch(e){}
   location.replace(location.pathname + "?v=" + encodeURIComponent(v) + location.hash); }
-function updBusy(){ const ae = document.activeElement; return !!(S.cashPop || S.alarmFor || S.close || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) || document.querySelector(".alarm")); }
+function updBusy(){ const ae = document.activeElement; return !!(tmr.end || S.cashPop || S.alarmFor || S.close || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) || document.querySelector(".alarm")); }
 function updBanner(){ let el = document.getElementById("updbar"); if(!UPD.newVer){ if(el) el.remove(); return; }
   if(!el){ el = document.createElement("div"); el.id = "updbar"; el.setAttribute("role","status");
     el.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--accent,#1F6F4A);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25);font-weight:600";
