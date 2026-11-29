@@ -194,7 +194,7 @@ const addIds = () => lsJ("pb.adds", {})[S.orderId] || [];
 const addDocs = () => addIds().map(id => S.adds[id] && Object.assign({id}, S.adds[id])).filter(Boolean);
 const LOY_N = 10, LOY_EXP = 183*86400000;
 const loyConsent = () => ls.get("pb.loyal") === "1";
-function loyFresh(d){ if(!d || !d.last || d.last < Date.now() - LOY_EXP) return {f:[], c:[], last:0}; return {f:d.f||[], c:d.c||[], last:d.last}; }
+function loyFresh(d){ const code = (d && d.code) || undefined; const r = (!d || !d.last || d.last < Date.now() - LOY_EXP) ? {f:[], c:[], last:0} : {f:d.f||[], c:d.c||[], last:d.last}; if(code) r.code = code; return r; }
 function loyRewards(list){ const m = new Map(); list.slice(0, LOY_N).forEach(x => (x.it || [x]).forEach(i => { if(!m.has(i.k)) m.set(i.k, i); })); return [...m.values()]; }
 let unsubLoy = null;
 async function watchLoy(){ if(unsubLoy){ unsubLoy(); unsubLoy = null; } const ph = normPhone(ls.get("pb.phone")); if(!ph || !loyConsent() || !db) { S.loy = null; return; }
@@ -358,7 +358,7 @@ function cardView(){
   const head = `<div class="bar"><button class="back" data-act="menu" aria-label="Vissza az étlaphoz">${BACK}</button><h1>Törzsvásárlói kártyám</h1></div>`;
   const rules = `<section class="card" style="padding:14px 16px;font-size:14px;line-height:1.5;color:var(--ink2)"><b style="color:var(--ink)">Így működik</b><br>
     • Minden 500 Ft feletti, ételt is tartalmazó vásárlás 1 ételpecsét (naponta egy).<br>• 10 ételpecsétért egy étel ajándék alapáron (kiegészítők nélkül) azok közül, amiket a pecsétgyűjtés alatt ettél.<br>
-    • Minden kávé 1 kávépecsét (naponta egy) – 10 kávépecsétért egy kávé ajándék.<br>• A pultnál mutasd meg a QR-kódodat; az online rendeléseidért magától jár a pecsét.<br>• 6 hónap vásárlás nélkül a pecsétek lejárnak.</section>`;
+    • Minden kávé 1 kávépecsét (naponta egy) – 10 kávépecsétért egy kávé ajándék.<br>• A pultnál mutasd meg a QR-kódodat, vagy mondd be a 4 jegyű kártyaszámodat; az online rendeléseidért magától jár a pecsét.<br>• 6 hónap vásárlás nélkül a pecsétek lejárnak.</section>`;
   if(!ok) return head + `<main class="body">
     <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"><b style="font-size:17px">Csatlakozz a pecsétgyűjtéshez!</b><span style="font-size:14px;color:var(--ink2)">Add meg a mobilszámodat – ezzel azonosítunk a pultnál és az online rendeléseknél is.</span>
       <label class="field ${S.err.lphone?"need":""}" id="sec-lphone">Mobilszám<input id="lphone" data-f="lphone" type="tel" autocomplete="tel" value="${esc(S.lphone ?? (ls.get("pb.phone")||""))}" placeholder="+36 30 123 4567"></label>${S.err.lphone?`<div class="err">${esc(S.err.lphone)}</div>`:""}
@@ -368,7 +368,7 @@ function cardView(){
   const dots = (n, cls) => `<div class="stamps">${Array.from({length:LOY_N}, (_,i) => `<span class="stamp ${cls} ${i < n ? "on" : ""}">${i < n ? CHECK("#fff") : i+1}</span>`).join("")}</div>`;
   const exp = L.last ? new Date(L.last + LOY_EXP) : null;
   return head + `<main class="body">
-    <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center"><b style="font-size:16px">Mutasd meg a pultnál</b><div class="qrbox" id="qr" aria-label="Törzsvásárlói QR-kód">${qrSvg("PIACBUFE:" + ph)}</div><span style="font-size:14px;color:var(--muted)">${esc(ph.replace(/^\+36(\d\d)(\d{3})(\d{4})$/, "+36 $1 $2 $3"))}</span></section>
+    <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center"><b style="font-size:16px">Mutasd meg a pultnál</b><div class="qrbox" id="qr" aria-label="Törzsvásárlói QR-kód">${qrSvg("PIACBUFE:" + ph)}</div>${L.code ? `<div style="font-size:15px">Kártyaszámod: <b style="font-size:26px;letter-spacing:.12em;color:var(--ink)">${esc(L.code)}</b></div><span style="font-size:13px;color:var(--muted)">A pultnál elég ezt bemondani. Ajándék beváltásához a QR-kódot mutasd.</span>` : `<span style="font-size:13px;color:var(--muted)">Az első pecsétnél 4 jegyű kártyaszámot is kapsz – utána elég azt bemondani.</span>`}<span style="font-size:14px;color:var(--muted)">${esc(ph.replace(/^\+36(\d\d)(\d{3})(\d{4})$/, "+36 $1 $2 $3"))}</span></section>
     <section class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><div class="row"><b style="flex:1;font-size:16px">Ételpecsétek</b><b>${Math.min(food, LOY_N)}/10</b></div>${dots(Math.min(food, LOY_N), "")}
       ${food >= LOY_N ? `<div class="note g" style="background:var(--green);color:#fff"><span><b>Jár egy ajándék étel!</b> Válassz a pultnál: ${esc(rw.map(i => i.n).join(", "))} (alapáron, kiegészítők nélkül).</span></div>` : `<span style="font-size:13px;color:var(--muted)">Még ${LOY_N - food} pecsét az ajándék ételig.</span>`}</section>
     <section class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><div class="row"><b style="flex:1;font-size:16px">Kávépecsétek</b><b>${Math.min(cof, LOY_N)}/10</b></div>${dots(Math.min(cof, LOY_N), "c")}

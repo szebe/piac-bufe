@@ -358,6 +358,8 @@ body.wide #app{max-width:1400px}
 .pitem.c-sajt.on,.pitem.c-gomba.on,.pitem.c-hus.on{border:3px solid var(--accent);box-shadow:0 0 0 2px #fff inset}
 .pitem.off{opacity:.55;border-style:dashed}
 .pchips{display:flex;flex-wrap:wrap;gap:6px}
+.ploy{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border:1px dashed var(--line);border-radius:12px;padding:8px}
+.ploy.on{border:2px solid #F4B400;background:#FFF8E1}
 .srctag{display:inline-block;border-radius:6px;padding:2px 8px;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;align-self:center}
 .srctag.online{background:#DCE8FA;color:#1D4C8F}
 .srctag.pult{background:#E7E4DC;color:#3B3A36}
@@ -685,6 +687,13 @@ function pultCfg(){ const Q = pultS(), it = MENU.find(m => m.id === Q.cur); if(!
     <div class="prow" style="align-items:center"><button class="btn sm ghost" data-act="pultQty" data-d="-1" aria-label="Eggyel kevesebb">−</button><b style="min-width:2ch;text-align:center;font-size:1.15rem">${Q.qty}</b><button class="btn sm ghost" data-act="pultQty" data-d="1" aria-label="Eggyel több">+</button>
       <input id="pultNote" class="pnote" maxlength="80" autocomplete="off" placeholder="megjegyzés" aria-label="Megjegyzés (nem kötelező)" data-f="pult.sel.note" value="${esc(s.note || "")}">
       <button class="btn sm ghost" data-act="pultPickNo">Mégse</button><button class="btn pri" data-act="pultAdd">Hozzáad · ${ft(u * Q.qty)}</button></div></section>`; }
+function pultLoyRow(){ const Q = pultS(), y = Q.loy;
+  if(y && y.L){ const f = Math.min(y.L.f.length, LOY_N), c = Math.min(y.L.c.length, LOY_N);
+    return `<div class="ploy on"><span class="grow">★ <b>${esc(loyLabel(y))}</b>${y.L.code && y.ph ? ` <span class="small muted">(kártyaszám ${esc(y.L.code)})</span>` : ""}<br><span class="small">${f}/10 étel · ${c}/10 kávé${y.L.f.length >= LOY_N || y.L.c.length >= LOY_N ? " · <b>jár ajándék – a Pecsét oldalon váltható be</b>" : ""}</span></span><button class="btn sm ghost" data-act="pultLoyX" aria-label="Pecsét törlése a rendelésből">✕</button></div>`; }
+  return `<div class="ploy"><span class="plab" style="padding-top:0;flex-basis:auto">★ Pecsét</span><button class="btn sm ghost" data-act="pultLoyScan">QR</button><input id="pultLoyIn" class="pnote" inputmode="tel" autocomplete="off" placeholder="kártyaszám vagy mobil" aria-label="Kártyaszám vagy mobilszám" data-f="pult.loyIn" value="${esc(Q.loyIn || "")}"><button class="btn sm" data-act="pultLoyFind">OK</button></div>`; }
+async function pultLoySet(id){ const Q = pultS(); try{ const sn = await db.doc("loyalty/" + id.k).get(); const L = loyFresh(sn.exists ? sn.data() : null);
+    if(sn.exists && !L.code) L.code = await loyEnsureCode(id.k).catch(() => undefined);
+    Q.loy = {...id, L}; Q.loyIn = ""; render(); }catch(e){ toast("Nem sikerült betölteni a pecsétkártyát."); } }
 function pultView(){ const Q = pultS(), so = (S.pub || {}).soldOut || {};
   const tot = Q.cart.reduce((a, r) => a + r.unit * r.qty, 0), qn = Q.cart.reduce((a, r) => a + r.qty, 0);
   const cats = [...new Set(MENU.map(m => m.cat))];
@@ -697,6 +706,7 @@ function pultView(){ const Q = pultS(), so = (S.pub || {}).soldOut || {};
     <div id="pultEatBox" class="${Q.eatErr ? "pneed" : ""}" style="display:flex;flex-direction:column;gap:6px"><span class="label">${Q.eatErr ? "Válaszd ki a folytatáshoz:" : "Helyben vagy elvitel? (kötelező)"}</span>
     <div class="seg">${[["helyben","Helyben"],["elvitel","Elvitel"]].map(([k, l]) => `<button class="${Q.eat === k ? "on" : ""} ${Q.eatErr ? "pflash" : ""}" data-act="pultEat" data-k="${k}" aria-pressed="${Q.eat === k}">${l}</button>`).join("")}</div></div>
     <label class="field"><span>Név vagy jel (nem kötelező)</span><input id="pultName" maxlength="40" autocomplete="off" placeholder="pl. Kati, piros sapka" data-f="pult.name" value="${esc(Q.name || "")}"></label>
+    ${pultLoyRow()}
     <div>Összesen: <b>${ft(tot)}</b> · ${qn} tétel</div>
     <button class="btn pri" style="width:100%;min-height:56px;font-size:1.05rem" data-act="pultSend" ${Q.cart.length && !Q.sending ? "" : "disabled"}>${Q.sending ? "Mentés…" : "Rendelés felvétele"}</button>
     <div class="small muted">${prnLine}</div></section>`;
@@ -706,7 +716,7 @@ function pultView(){ const Q = pultS(), so = (S.pub || {}).soldOut || {};
 const LOY_N = 10, LOY_EXP = 183*86400000;
 const LOY_FOODS = [["mh","Húsos melegszendvics",950],["mg","Gombás melegszendvics",900],["ms","Sajtos melegszendvics",850],["hb-sima","Hamburger",1500],["hb-sajtos","Sajtos hamburger",1700],["hd","Hot dog",1200],["pv","Pár virsli",1400]].map(([k,n,p])=>({k,n,p}));
 const LOY_COFFEE = [["kv-f","Kávé",350],["kv-tej","Kávé tejjel",400],["kv-tsz","Kávé tejszínnel",400],["kv-hab","Kávé habbal",400],["kv-cap","Cappuccino",400],["kv-fcs","Forró csoki",400]].map(([k,n,p])=>({k,n,p}));
-function loyFresh(d){ if(!d || !d.last || d.last < Date.now() - LOY_EXP) return {f:[], c:[], last:0}; return {f:d.f||[], c:d.c||[], last:d.last}; }
+function loyFresh(d){ const code = (d && d.code) || undefined; const r = (!d || !d.last || d.last < Date.now() - LOY_EXP) ? {f:[], c:[], last:0} : {f:d.f||[], c:d.c||[], last:d.last}; if(code) r.code = code; return r; }
 function loyRewards(list){ const m = new Map(); list.slice(0, LOY_N).forEach(x => (x.it || [x]).forEach(i => { if(!m.has(i.k)) m.set(i.k, i); })); return [...m.values()]; }
 async function loyKey(ph){ try{ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pl:" + ph)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }catch(e){ return ""; } }
 function loyNormPhone(s){ let d = String(s||"").replace(/[^\d+]/g, ""); if(d.startsWith("+36")) d = d.slice(3); else if(d.startsWith("0036")) d = d.slice(4); else if(d.startsWith("06")) d = d.slice(2);
@@ -717,14 +727,24 @@ function loyFromItems(items){ const foods = [], cof = [];
     else if(r.id === "hb") foods.push(LOY_FOODS.find(f => f.k === (/sajtos/i.test(o) ? "hb-sajtos" : "hb-sima")));
     else if(r.id === "kv"){ const c = LOY_COFFEE.find(c => c.n.toLowerCase() === String(r.name||"").toLowerCase()) || LOY_COFFEE[0]; cof.push(c); } });
   return {foods: foods.filter(Boolean), cof}; }
+/* 4 jegyű kártyaszám: loycodes/<szám> = {k}; a loyalty dokumentumban code. Kiosztás az első pecsétnél / azonosításnál (pult, belépve) */
+async function loyNewCode(k){ for(let i = 0; i < 40; i++){ const c = String(1000 + Math.floor(Math.random()*9000)); const cs = await db.doc("loycodes/" + c).get(); if(cs.exists) continue; await db.doc("loycodes/" + c).set({k, at: Date.now()}); return c; } return undefined; }
+async function loyEnsureCode(k){ let code; await write("loyalty/" + k, async r => { const sn = await r.get(); if(!sn.exists) return; const d = sn.data() || {}; if(d.code){ code = d.code; return; } code = await loyNewCode(k); if(code) await r.set({...d, code}); }); return code; }
+// bemenet → {k, ph?, via}: 4 számjegy = kártyaszám, különben mobilszám
+async function loyResolve(input){ const s = String(input || "").trim();
+  if(/^\d{4}$/.test(s)){ const sn = await db.doc("loycodes/" + s).get(); if(!sn.exists) throw new Error("Nincs ilyen kártyaszám: " + s); return {k: (sn.data()||{}).k, via: "code", code: s}; }
+  const ph = loyNormPhone(s); if(!ph) throw new Error("Írd be a 4 jegyű kártyaszámot vagy a mobilszámot."); return {k: await loyKey(ph), ph, via: "phone"}; }
+const loyLabel = Q => Q.ph ? Q.ph.replace(/^\+36(\d\d)(\d{3})(\d{4})$/, "+36 $1 $2 $3") : "Kártya " + (Q.code || (Q.L && Q.L.code) || "");
+const loyMask = Q => Q.ph ? Q.ph.slice(0,5) + "…" + Q.ph.slice(-3) : "kártya " + (Q.code || (Q.L && Q.L.code) || "?");
 /* pecsét jóváírása: étel → 1 ételpecsét/nap (az ételek mind 500 Ft felettiek), kávé → 1 kávépecsét/nap */
-async function loyStamp(ph, foods, cof, src){ const k = await loyKey(ph); if(!k) throw new Error("hash"); const td = today(); let res = {food:false, cof:false, L:null};
+async function loyStamp(id, foods, cof, src){ if(typeof id === "string") id = {ph: id}; const k = id.k || await loyKey(id.ph); if(!k) throw new Error("hash"); const td = today(); let res = {food:false, cof:false, L:null};
   await write("loyalty/" + k, async r => { const sn = await r.get(); const L = loyFresh(sn.exists ? sn.data() : null);
+    if(!L.code && (foods.length || cof.length)) L.code = await loyNewCode(k).catch(() => undefined);
     const fu = [...new Map(foods.map(f => [f.k, {k:f.k, n:f.n, p:f.p}])).values()];
     if(fu.length && !L.f.some(x => x.d === td)){ L.f.push({d:td, it:fu}); res.food = true; }
     if(cof.length && !L.c.some(x => x.d === td)){ const c = cof[0]; L.c.push({d:td, k:c.k, n:c.n, p:c.p}); res.cof = true; }
     if(res.food || res.cof) L.last = Date.now(); res.L = L; await r.set(L); });
-  if(res.food || res.cof) db.collection("loyaltylog").add({k, ph: ph.slice(0,5) + "…" + ph.slice(-3), type:"stamp", food:res.food, cof:res.cof, src, ...by()}).catch(()=>{});
+  if(res.food || res.cof) db.collection("loyaltylog").add({k, ph: loyMask({...id, L: res.L}), type:"stamp", food:res.food, cof:res.cof, src, ...by()}).catch(()=>{});
   return res; }
 const webNew = () => (S.web||[]).filter(o => o.status === "new");
 const phoneKey = p => String(p||"").replace(/\D/g, "");
@@ -1224,27 +1244,32 @@ function loyView(){ const ro = isReadonly(), Q = S.loy;
   if(!Q || !Q.L){ return h + `<section class="card" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Vásárló azonosítása</h3>
     <button class="btn pri" style="min-height:56px;font-size:1.05rem" data-act="loyScan">QR-kód beolvasása kamerával</button>
     <div class="small muted" style="text-align:center">vagy</div>
-    <label class="field"><span>Mobilszám</span><input id="loyPh" type="tel" inputmode="tel" data-f="f.loyPh" value="${esc(S.f.loyPh||"")}" placeholder="pl. 30 123 4567"></label>
+    <label class="field"><span>Kártyaszám (4 jegy) vagy mobilszám</span><input id="loyPh" type="tel" inputmode="tel" data-f="f.loyPh" value="${esc(S.f.loyPh||"")}" placeholder="pl. 4827 vagy 30 123 4567"></label>
     <button class="btn" data-act="loyFind">Keresés</button>${Q && Q.err ? `<div class="note d">${esc(Q.err)}</div>` : ""}${Q && Q.loading ? `<div class="muted small">Betöltés…</div>` : ""}</section>
     <section class="card small muted">Pecsét: minden ételt tartalmazó (500 Ft feletti) vásárlás 1 ételpecsét, minden kávé 1 kávépecsét – naponta legfeljebb egy-egy. 10 ételpecsét = 1 étel alapáron azok közül, amiket a vásárló evett. 10 kávépecsét = 1 kávé. 6 hónap vásárlás nélkül lejár.</section></div>`; }
   const L = Q.L, td = today(), fd = L.f.some(x => x.d === td), cd = L.c.some(x => x.d === td), f = L.f.length, c = L.c.length, sel = S.f.loySel || {}, csel = S.f.loyCof || "";
   const dots = (n, col) => `<div style="display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px">${Array.from({length:LOY_N},(_,i)=>`<span style="aspect-ratio:1;border-radius:99px;${i<Math.min(n,LOY_N)?`background:${col}`:"border:2px dashed var(--line)"}"></span>`).join("")}</div>`;
-  h += `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;gap:8px"><b class="grow" style="font-size:1.1rem">${esc(Q.ph.replace(/^\+36(\d\d)(\d{3})(\d{4})$/, "+36 $1 $2 $3"))}</b><button class="btn sm ghost" data-act="loyReset">Másik vásárló</button></div>
+  h += `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;gap:8px"><b class="grow" style="font-size:1.1rem">${esc(loyLabel(Q))}</b>${L.code ? `<span class="srctag pult" style="font-size:.9rem">kártyaszám: ${esc(L.code)}</span>` : ""}<button class="btn sm ghost" data-act="loyReset">Másik vásárló</button></div>
     <div><b>Ételpecsét: ${Math.min(f,LOY_N)}/10</b>${f>LOY_N?` <span class="muted small">(+${f-LOY_N})</span>`:""}</div>${dots(f, "var(--accent)")}
     <div><b>Kávépecsét: ${Math.min(c,LOY_N)}/10</b>${c>LOY_N?` <span class="muted small">(+${c-LOY_N})</span>`:""}</div>${dots(c, "#7A4A1E")}
     ${L.last ? `<div class="small muted">Utolsó pecsét: ${new Date(L.last).toLocaleDateString("hu-HU")}</div>` : `<div class="small muted">Még nincs pecsétje.</div>`}</section>`;
   if(ro) return h + `</div>`;
-  if(f >= LOY_N) h += `<section class="card" style="border:3px solid var(--accent);display:flex;flex-direction:column;gap:8px"><b style="color:var(--accent)">Jár egy ajándék étel! Melyiket kéri? (alapáron, kiegészítők nélkül)</b><div style="display:flex;flex-wrap:wrap;gap:8px">${loyRewards(L.f).map(i => `<button class="btn ${S.f.loyRw===i.k?"pri":""}" data-act="loyRedeem" data-t="f" data-k="${i.k}">${S.f.loyRw===i.k?"Biztosan? ":""}${esc(i.n)} · ${ft(i.p)}</button>`).join("")}</div></section>`;
-  if(c >= LOY_N) h += `<section class="card" style="border:3px solid #7A4A1E;display:flex;flex-direction:column;gap:8px"><b style="color:#7A4A1E">Jár egy ajándék kávé!</b><div style="display:flex;flex-wrap:wrap;gap:8px">${loyRewards(L.c).map(i => `<button class="btn ${S.f.loyRw===i.k?"pri":""}" data-act="loyRedeem" data-t="c" data-k="${i.k}">${S.f.loyRw===i.k?"Biztosan? ":""}${esc(i.n)}</button>`).join("")}</div></section>`;
+  const canRedeem = Q.via !== "code";
+  if((f >= LOY_N || c >= LOY_N) && !canRedeem) h += `<div class="note w"><span class="grow">Jár ajándék! Beváltáshoz olvasd be a vásárló QR-kódját, vagy kérd el a teljes mobilszámát (kártyaszámmal nem váltható be).</span></div>`;
+  if(f >= LOY_N && canRedeem) h += `<section class="card" style="border:3px solid var(--accent);display:flex;flex-direction:column;gap:8px"><b style="color:var(--accent)">Jár egy ajándék étel! Melyiket kéri? (alapáron, kiegészítők nélkül)</b><div style="display:flex;flex-wrap:wrap;gap:8px">${loyRewards(L.f).map(i => `<button class="btn ${S.f.loyRw===i.k?"pri":""}" data-act="loyRedeem" data-t="f" data-k="${i.k}">${S.f.loyRw===i.k?"Biztosan? ":""}${esc(i.n)} · ${ft(i.p)}</button>`).join("")}</div></section>`;
+  if(c >= LOY_N && canRedeem) h += `<section class="card" style="border:3px solid #7A4A1E;display:flex;flex-direction:column;gap:8px"><b style="color:#7A4A1E">Jár egy ajándék kávé!</b><div style="display:flex;flex-wrap:wrap;gap:8px">${loyRewards(L.c).map(i => `<button class="btn ${S.f.loyRw===i.k?"pri":""}" data-act="loyRedeem" data-t="c" data-k="${i.k}">${S.f.loyRw===i.k?"Biztosan? ":""}${esc(i.n)}</button>`).join("")}</div></section>`;
   h += `<section class="card" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Mai vásárlás jóváírása</h3>
     <div><span class="small muted" style="font-weight:700">Étel (${fd ? "ma már kapott ételpecsétet" : "bármelyik → 1 ételpecsét"}):</span><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${LOY_FOODS.map(i => `<button class="wbchip ${sel[i.k]?"":"off"}" style="${sel[i.k]?"":"text-decoration:none"}" aria-pressed="${!!sel[i.k]}" data-act="loyPick" data-k="${i.k}" ${fd?"disabled":""}>${esc(i.n)}</button>`).join("")}</div></div>
     <div><span class="small muted" style="font-weight:700">Kávé (${cd ? "ma már kapott kávépecsétet" : "→ 1 kávépecsét"}):</span><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${LOY_COFFEE.map(i => `<button class="wbchip ${csel===i.k?"":"off"}" style="${csel===i.k?"":"text-decoration:none"}" aria-pressed="${csel===i.k}" data-act="loyCofPick" data-k="${i.k}" ${cd?"disabled":""}>${esc(i.n)}</button>`).join("")}</div></div>
     <button class="btn pri" style="min-height:52px" data-act="loyGive" ${(fd||!Object.values(sel).some(Boolean)) && (cd||!csel) ? "disabled" : ""}>Pecsét jóváírása</button></section></div>`;
   return h; }
-async function loyLoad(ph){ S.loy = {ph, loading:true}; render(); const k = await loyKey(ph);
-  try{ const sn = await db.doc("loyalty/" + k).get(); S.loy = {ph, k, L: loyFresh(sn.exists ? sn.data() : null)}; }catch(e){ S.loy = {err:"Nem sikerült betölteni. Ellenőrizd az internetet."}; }
+async function loyLoad(ph, via){ return loyLoadId({ph, k: await loyKey(ph), via: via || "phone"}); }
+async function loyLoadId(id){ S.loy = {...id, loading:true}; render();
+  try{ const sn = await db.doc("loyalty/" + id.k).get(); const L = loyFresh(sn.exists ? sn.data() : null);
+    if(sn.exists && !L.code && !isReadonly()){ L.code = await loyEnsureCode(id.k).catch(() => undefined); }
+    S.loy = {...id, L}; }catch(e){ S.loy = {err:"Nem sikerült betölteni. Ellenőrizd az internetet."}; }
   S.f.loySel = {}; S.f.loyCof = ""; S.f.loyRw = null; render(); }
-let loyStream = null;
+let loyStream = null, loyScanCb = null;
 function loyScanStop(){ try{ loyStream && loyStream.getTracks().forEach(t => t.stop()); }catch(e){} loyStream = null; const o = $("#loyScanBox"); if(o) o.remove(); }
 async function loyScanStart(){
   if(!window.jsQR){ await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "jsQR.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }).catch(()=>{}); }
@@ -1255,7 +1280,7 @@ async function loyScanStart(){
   catch(e){ loyScanStop(); return toast("A kamera nem indult el (engedély?). Írd be a telefonszámot."); }
   const cv = document.createElement("canvas"), cx = cv.getContext("2d", {willReadFrequently:true});
   const tick = () => { if(!loyStream) return; if(v.videoWidth){ cv.width = v.videoWidth; cv.height = v.videoHeight; cx.drawImage(v, 0, 0); const img = cx.getImageData(0, 0, cv.width, cv.height), q = window.jsQR(img.data, img.width, img.height);
-      if(q && /^PIACBUFE:/.test(q.data)){ const ph = loyNormPhone(q.data.slice(9)); loyScanStop(); if(ph){ try{ navigator.vibrate && navigator.vibrate(80); }catch(e){} return loyLoad(ph); } return toast("Ismeretlen QR-kód."); } }
+      if(q && /^PIACBUFE:/.test(q.data)){ const ph = loyNormPhone(q.data.slice(9)); loyScanStop(); if(ph){ try{ navigator.vibrate && navigator.vibrate(80); }catch(e){} const cb = loyScanCb; loyScanCb = null; return cb ? cb(ph) : loyLoad(ph, "qr"); } return toast("Ismeretlen QR-kód."); } }
     setTimeout(tick, 200); };
   tick(); }
 /* ----- home ----- */
@@ -2046,6 +2071,9 @@ async function saveCfg(patch){ const next = Object.assign({}, S.cfg, patch); nex
 const RO_FIELDS = new Set(["cashDate","tempDate","f.pinIn2","f.pinA","f.pinB","f.pinTrust","f.lgEm","f.lgPw"]);
 const RO_OK = new Set(["dimToggle","preOpen","apkDl","tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","sortMode","celebDemo","cashWeek","stockStep","msgOpen","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
 const A = {
+  async pultLoyFind(){ const Q = pultS(); try{ await pultLoySet(await loyResolve(Q.loyIn)); }catch(e){ toast(e.message || "Nem sikerült."); } },
+  pultLoyScan(){ loyScanCb = ph => loyKey(ph).then(k => pultLoySet({ph, k, via: "qr"})); loyScanStart(); },
+  pultLoyX(){ pultS().loy = null; render(); },
   dimToggle(){ ls.set("pb.dim", dimOn() ? "0" : "1"); dimWake(); render(); toast(dimOn() ? "Bekapcsolva: 1 perc érintés nélkül elsötétül a kijelző." : "Kikapcsolva: a kijelző fényereje nem változik."); },
   webCtl(){ S.webCtl = !S.webCtl; render(); },
   /* app letöltése */
@@ -2105,8 +2133,11 @@ const A = {
     Q.sending = true; render();
     try{ await write("weborders/" + id, r => r.set(doc)); }
     catch(e){ Q.sending = false; render(); return; }
-    S.pult = null; pultS(); render();
-    toast(`#${doc.no} felvéve${(S.cfg.printer||{}).host ? " – a bon nyomtatódik." : "."}`, 4500);
+    const loy = Q.loy; S.pult = null; pultS(); render();
+    let lmsg = "";
+    if(loy && loy.k){ const li = loyFromItems(doc.items); const r = await loyStamp(loy, li.foods, li.cof, "pult").catch(() => null);
+      lmsg = !r ? " Pecsét: nem sikerült menteni!" : r.food || r.cof ? ` ★ ${[r.food ? "ételpecsét" : "", r.cof ? "kávépecsét" : ""].filter(Boolean).join(" + ")} jóváírva${r.L && r.L.code ? ` (kártyaszám ${r.L.code})` : ""}.` : (li.foods.length || li.cof.length) ? " ★ Ma már kapott pecsétet." : " ★ Ehhez a rendeléshez nem jár pecsét."; }
+    toast(`#${doc.no} felvéve${(S.cfg.printer||{}).host ? " – a bon nyomtatódik." : "."}${lmsg}`, 6000);
     bonAuto(); },
   /* konyhai bon */
   async bonRe(d){ await enqueue("bonprn", () => bonPrint(d.id, true)); },
@@ -2128,18 +2159,18 @@ const A = {
   loyOpen(){ S.tab = "order"; S.sub = "loy"; S.loy = null; window.scrollTo(0,0); render(); },
   loyBack(){ loyScanStop(); S.sub = null; S.loy = null; render(); },
   loyReset(){ S.loy = null; delete S.f.loyPh; render(); },
-  loyFind(){ const ph = loyNormPhone(S.f.loyPh); if(!ph){ S.loy = {err:"Érvénytelen mobilszám."}; return render(); } loyLoad(ph); },
-  loyScan(){ loyScanStart(); }, loyScanCancel(){ loyScanStop(); },
+  async loyFind(){ try{ const id = await loyResolve(S.f.loyPh); await loyLoadId(id); }catch(e){ S.loy = {err: e.message || "Nem sikerült."}; render(); } },
+  loyScan(){ loyScanCb = null; loyScanStart(); }, loyScanCancel(){ loyScanStop(); loyScanCb = null; },
   loyPick(d){ S.f.loySel = Object.assign({}, S.f.loySel, {[d.k]: !(S.f.loySel||{})[d.k]}); render(); },
   loyCofPick(d){ S.f.loyCof = S.f.loyCof === d.k ? "" : d.k; render(); },
-  async loyGive(){ const Q = S.loy; if(!Q || !Q.ph) return; const foods = LOY_FOODS.filter(i => (S.f.loySel||{})[i.k]), cof = LOY_COFFEE.filter(i => i.k === S.f.loyCof);
-    const r = await loyStamp(Q.ph, foods, cof, "pult").catch(() => null); if(!r) return toast("Nem sikerült menteni.");
-    S.loy = {ph:Q.ph, L:r.L}; S.f.loySel = {}; S.f.loyCof = ""; render();
+  async loyGive(){ const Q = S.loy; if(!Q || !Q.k) return; const foods = LOY_FOODS.filter(i => (S.f.loySel||{})[i.k]), cof = LOY_COFFEE.filter(i => i.k === S.f.loyCof);
+    const r = await loyStamp(Q, foods, cof, "pult").catch(() => null); if(!r) return toast("Nem sikerült menteni.");
+    S.loy = {...Q, L:r.L}; S.f.loySel = {}; S.f.loyCof = ""; render();
     toast(r.food || r.cof ? `Jóváírva: ${[r.food?"ételpecsét":"", r.cof?"kávépecsét":""].filter(Boolean).join(" + ")}` : "Ma már kapott pecsétet."); },
-  async loyRedeem(d){ const Q = S.loy; if(!Q || !Q.ph) return; if(S.f.loyRw !== d.k){ S.f.loyRw = d.k; return render(); } S.f.loyRw = null;
+  async loyRedeem(d){ const Q = S.loy; if(!Q || !Q.ph || Q.via === "code") return; if(S.f.loyRw !== d.k){ S.f.loyRw = d.k; return render(); } S.f.loyRw = null;
     const k = await loyKey(Q.ph); let item = null;
     await write("loyalty/" + k, async r => { const sn = await r.get(); const L = loyFresh(sn.exists ? sn.data() : null); const list = d.t === "f" ? L.f : L.c;
-      if(list.length < LOY_N) return; item = loyRewards(list).find(i => i.k === d.k); if(!item) return; list.splice(0, LOY_N); L.last = L.last || Date.now(); await r.set(L); S.loy = {ph:Q.ph, L}; });
+      if(list.length < LOY_N) return; item = loyRewards(list).find(i => i.k === d.k); if(!item) return; list.splice(0, LOY_N); L.last = L.last || Date.now(); await r.set(L); S.loy = {...Q, L}; });
     if(item){ db.collection("loyaltylog").add({k, ph: Q.ph.slice(0,5) + "…" + Q.ph.slice(-3), type: d.t === "f" ? "reward-food" : "reward-coffee", item: item.n, price: item.p, ...by()}).catch(()=>{}); toast(`Beváltva: ${item.n} ajándék.`); }
     render(); },
   webAddPick(d){ S.f.webAddPick = d.id; render(); }, webAddPickNo(){ S.f.webAddPick = null; render(); },
