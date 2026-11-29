@@ -10,6 +10,6 @@ if(await p.$('#pinA')){ await p.fill('#pinA','1111'); await p.fill('#pinB','1111
 const run = role => p.evaluate(async role => { meStaff().role = role; S.snooze = {}; S.alarmFor = null; window.invDue = () => true; nSig = ""; nBusy = false; alarmTick(); await new Promise(r => setTimeout(r, 300));
   return { alarm: S.alarmFor, inv: window.__sched.filter(n => /Leltár|Krémleltár|Pékáru/.test(n.title)).length, isLN: !!LN() }; }, role);
 let r = await run('staff'); ok(r.isLN && r.inv === 0 && !(r.alarm||'').startsWith('inv'), 'munkatárs telefonján nincs leltár/pékáru értesítés: ' + JSON.stringify(r));
-r = await run('owner'); ok(r.inv === 0, 'tulajdonos (Tamás) telefonján sincs: ' + JSON.stringify(r));
-r = await run('admin'); ok(r.inv > 0 && !!r.alarm, 'admin fiókos (piaci) telefonon van: ' + JSON.stringify(r));
+r = await run('admin'); ok(r.inv === 0, '„Adminisztrátor” személyes fiókon sincs: ' + JSON.stringify(r));
+r = await run('owner'); ok(r.inv > 0 && !!r.alarm, '„Admin (főfiók)” – piaci telefon – kapja: ' + JSON.stringify(r));
 console.log(fail ? `\n${fail} HIBA` : '\nMINDEN OK'); await b.close(); process.exit(fail ? 1 : 0); })();

@@ -888,8 +888,8 @@ const LN = () => { const C = window.Capacitor; return C && C.isNativePlatform &&
 let nSig = "", nBusy = false, nInit = false;
 let nCleared = false;
 async function clearNativeNotifs(){ const ln = LN(); if(!ln || nCleared) return; nCleared = true; nSig = ""; try{ const pend = await ln.getPending(); if(pend && pend.notifications && pend.notifications.length) await ln.cancel({notifications: pend.notifications.map(n => ({id:n.id}))}); }catch(e){} }
-// leltár-, krémleltár- és pékáru-figyelmeztetés csak az „admin” szerepkörű fiókkal belépett eszközön (a piaci telefon)
-const invNotifyHere = () => roleOf(meStaff()) === "admin";
+// leltár-, krémleltár- és pékáru-figyelmeztetés csak az „Admin (főfiók)” fiókkal (belső szerepkör: owner) belépett eszközön – ez a piaci telefon
+const invNotifyHere = () => roleOf(meStaff()) === "owner";
 async function nativeSched(){ nCleared = false;
   const ln = LN(); if(!ln || nBusy || !S.dbOk || BACKEND!=="fb") return;
   const now = Date.now(), horizon = now + 7*86400000, list = [];
