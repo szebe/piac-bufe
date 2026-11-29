@@ -377,6 +377,7 @@ body.wide #app{max-width:1400px}
 .pnote{flex:1 1 140px;min-width:120px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;background:var(--surface);color:var(--fg)}
 .wbbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.pck{font-size:1.25em;font-weight:900;margin-right:5px;line-height:1;vertical-align:-1px}
 .pchip.no.on{background:var(--danger);border-color:var(--danger);text-decoration:line-through}
 .wbcol{background:var(--surface2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:10px}
 .wbcol h3{margin:2px 4px;display:flex;align-items:center;gap:8px}
@@ -670,7 +671,7 @@ const pultNm = (it, s) => it.nameVar !== undefined ? it.vars.find(x => x.k === s
 function pultNo(){ const used = new Set((S.web || []).map(o => String(o.no))); let n = "";
   for(let i = 0; i < 60; i++){ n = String(100 + Math.floor(Math.random()*900)); if(!used.has(n)) break; } return n; }
 function pultCfg(){ const Q = pultS(), it = MENU.find(m => m.id === Q.cur); if(!it) return ""; const s = Q.sel;
-  const chip = (act, k, on, label) => `<button class="pchip ${on ? "on" : ""} ${act === "pultWo" ? "no" : ""}" aria-pressed="${on}" data-act="${act}" data-k="${esc(k)}">${esc(label)}</button>`;
+  const chip = (act, k, on, label) => `<button class="pchip ${on ? "on" : ""} ${act === "pultWo" ? "no" : ""}" aria-pressed="${on}" data-act="${act}" data-k="${esc(k)}">${on && act !== "pultWo" ? '<span class="pck" aria-hidden="true">✓</span>' : ""}${esc(label)}</button>`;
   const row = (t, inner) => `<div class="prow"><span class="plab">${esc(t)}</span><div class="pchips">${inner}</div></div>`;
   const pp = p => p ? " +" + p : "";
   let h = "";
