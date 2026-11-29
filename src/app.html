@@ -872,9 +872,10 @@ function alarmTick(){ try{ if(S.bakery && S.bakery.length) autoArrive(); }catch(
   const wn = webNew().filter(o => !(S.snooze["web-"+o.id] > now));
   { const fresh = webNew().filter(o => !webPlayed.has(o.id)); if(fresh.length){ fresh.forEach(o => webPlayed.add(o.id)); if(!S.close) ordPlay(); } }
   let next = wn.length ? { id: "web-" + wn[0].id } : due[0];
-  if(!next && invDue() && !(S.snooze[INV_ID()] > now)) next = { id: INV_ID() };
-  if(!next && kremDue() && !(S.snooze[KREM_ID()] > now)) next = { id: KREM_ID() };
-  if(!next && bakeCloseDue() && !(S.snooze["bake-"+today()] > now)) next = { id: "bake-"+today() };
+  const invHere = invNotifyHere();
+  if(!next && invHere && invDue() && !(S.snooze[INV_ID()] > now)) next = { id: INV_ID() };
+  if(!next && invHere && kremDue() && !(S.snooze[KREM_ID()] > now)) next = { id: KREM_ID() };
+  if(!next && invHere && bakeCloseDue() && !(S.snooze["bake-"+today()] > now)) next = { id: "bake-"+today() };
   if(S.close){ document.title = "Büfé CRM"; return; }
   if(next){
     if(S.alarmFor !== next.id){ S.alarmFor = next.id; renderAlarm(); }
@@ -887,6 +888,8 @@ const LN = () => { const C = window.Capacitor; return C && C.isNativePlatform &&
 let nSig = "", nBusy = false, nInit = false;
 let nCleared = false;
 async function clearNativeNotifs(){ const ln = LN(); if(!ln || nCleared) return; nCleared = true; nSig = ""; try{ const pend = await ln.getPending(); if(pend && pend.notifications && pend.notifications.length) await ln.cancel({notifications: pend.notifications.map(n => ({id:n.id}))}); }catch(e){} }
+// leltár-, krémleltár- és pékáru-figyelmeztetés csak az „admin” szerepkörű fiókkal belépett eszközön (a piaci telefon)
+const invNotifyHere = () => roleOf(meStaff()) === "admin";
 async function nativeSched(){ nCleared = false;
   const ln = LN(); if(!ln || nBusy || !S.dbOk || BACKEND!=="fb") return;
   const now = Date.now(), horizon = now + 7*86400000, list = [];
@@ -894,7 +897,7 @@ async function nativeSched(){ nCleared = false;
   S.orders.filter(o => o.status === "nyitott" && o.date && o.time).forEach(o => { const r = remindTs(o), pu = pickupTs(o);
     for(let t = r, i = 0; t <= pu && i < 10; t += 5*60000, i++) add(t, "⏰ Előrendelés " + o.time, (o.name||"") + (o.items ? " – " + o.items : "")); });
   const hasKrem = S.items.some(i => i.krem);
-  for(let k = 0; k < 7; k++){ const dd = addDays(new Date(), k), ds = ymd(dd); if(isClosed(ds)) continue;
+  for(let k = 0; k < 7 && invNotifyHere(); k++){ const dd = addDays(new Date(), k), ds = ymd(dd); if(isClosed(ds)) continue;
     const base = new Date(dd.getFullYear(), dd.getMonth(), dd.getDate(), 10, 50).getTime();
     if(hasKrem && (dd.getDay() === 1 || dd.getDay() === 4) && !(k === 0 && !kremDue() && now >= base)){ const done = k === 0 && S.items.filter(i=>i.krem).every(i => i.lastCountDate === ds); if(!done) for(let i = 0; i < 4; i++) add(base + i*5*60000, "⏰ Krémleltár!", "Hétfő/csütörtök 10:50 – számold meg a krémeket."); }
     if(dd.getDay() === 1 || dd.getDay() === 4 || isMonthlyInvDay(ds)){ const b10 = new Date(dd.getFullYear(), dd.getMonth(), dd.getDate(), 10, 0).getTime();
