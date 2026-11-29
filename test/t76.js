@@ -14,7 +14,7 @@ await p.click('[data-act=loyPick][data-k=hd]'); await p.click('[data-act=loyGive
 let st = await store(); const doc1 = Object.entries(st).find(([k,v])=>k.startsWith('loyalty/') && v.f && v.f.length)[1];
 ok(/^\d{4}$/.test(doc1.code), 'első pecsétnél 4 jegyű kártyaszámot kapott: ' + doc1.code);
 ok(st['loycodes/' + doc1.code] && st['loycodes/' + doc1.code].k, 'kártyaszám → vásárló összerendelés elmentve');
-ok(await p.isVisible('text=kártyaszám: ' + doc1.code), 'a pecsét oldalon látszik a kártyaszám');
+ok(await p.isVisible('text=Kártyaszám: ' + doc1.code), 'a pecsét oldalon látszik a kártyaszám');
 // 2) 10 pecsét → kártyaszámmal NEM, telefonszámmal igen váltható be
 await p.evaluate(code => { const e = Object.entries(Object.fromEntries(window.__store)).find(([k,v])=>v.code===code); const v = e[1]; v.f = Array.from({length:10},(_, i)=>({d:'2026-10-'+String(10+i), it:[{k:'hd',n:'Hot dog',p:1200}]})); firebase.firestore().doc(e[0]).set(v); }, doc1.code);
 await p.click('[data-act=loyReset]'); await p.waitForTimeout(200);
