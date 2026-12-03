@@ -1413,6 +1413,8 @@ setInterval(() => {
   const c = document.getElementById("tmrClock"), b = document.getElementById("tmrBar");
   if(c) c.textContent = tmrFmt(tmrLeft()); if(b) b.style.width = tmrPct() + "%";
 }, 250);
+// téli időszakban (dec. 1. – ápr. 15.) hétfőn, szerdán és csütörtökön elég 1 fő – ilyenkor nem figyelmeztet
+function soloAllowed(ds){ const d = new Date(ds + "T12:00:00"), md = (d.getMonth() + 1) * 100 + d.getDate(); return (md >= 1201 || md <= 415) && [1, 3, 4].includes(d.getDay()); }
 function homeView(){ return homeViewInner() + (S.cashPop && S.cashPop.home ? cashPopView() : ""); }
 function sevenDayCard(){
   const rows = []; let sum = 0;
@@ -1471,7 +1473,7 @@ function homeViewInner(){
   if(unc.length) notes.push(`<div class="note d"><span class="grow">Nincs beosztva senki: ${unc.map(s=>fmtDay(s).split(",")[0]).join(", ")}</span><button class="btn sm" data-act="nav" data-tab="shift">Műszak</button></div>`);
   const um = unreadMsgs();
 
-  const solo = []; for(let i = 0; i < 7; i++){ const d = ymd(addDays(new Date(), i)); if(!isClosed(d) && shiftOf(d).length === 1) solo.push(d); }
+  const solo = []; for(let i = 0; i < 7; i++){ const d = ymd(addDays(new Date(), i)); if(!isClosed(d) && shiftOf(d).length === 1 && !soloAllowed(d)) solo.push(d); }
   if(solo.length) notes.push(`<div class="note d"><span class="grow">⚠ Csak 1 fő beosztva: ${solo.map(d=>`${fmtDay(d).split(",")[0]} (${esc(staffName(shiftOf(d)[0].staffId))})`).join(", ")}</span><button class="btn sm" data-act="nav" data-tab="shift">Műszak</button></div>`);
   S.notices.forEach((n,i)=> notes.push(`<div class="note i"><span class="grow">${esc(n)}</span><button class="btn sm ghost" data-act="dismiss" data-i="${i}">OK</button></div>`));
   const tOrders = S.orders.filter(o=> o.date===today() && o.status==="nyitott").sort((a,b)=>a.time<b.time?-1:1);
