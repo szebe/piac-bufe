@@ -410,6 +410,17 @@ body.wide #app{max-width:1400px}
 .pchip.no.on{background:var(--danger);border-color:var(--danger);text-decoration:line-through}
 .wbcol{background:var(--surface2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:10px}
 .wbcol h3{margin:2px 4px;display:flex;align-items:center;gap:8px}
+.wbminis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.wbmini{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 10px;color:var(--fg);font:inherit;min-height:96px;cursor:pointer}
+.wbmini.new{border:2px solid #E8890C}
+.wbmini .wbno{font-size:1.3rem}
+.wbmt{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.wbmt .wbeat{font-size:.7rem;padding:2px 6px}
+.wbmi{font-size:.92rem;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.wbmf{display:flex;gap:6px;font-size:.85rem;color:var(--muted);margin-top:auto}
+.wbmf b{color:var(--fg)}
+.wbopen{grid-column:1/-1;display:flex;flex-direction:column;gap:6px}
+.wbopen .wbcard{border:2px solid var(--accent)}
 .wbcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .wbcard.new{border:3px solid #E8890C;animation:wbnew 1.6s ease-in-out infinite}
 @keyframes wbnew{0%,100%{box-shadow:0 0 0 0 rgba(232,137,12,.0)}50%{box-shadow:0 0 0 6px rgba(232,137,12,.3)}}
@@ -582,6 +593,7 @@ function bonBytes(o, opt){ opt = opt || {};
     k.big(2).bold(1).line(`#${o.no} ${o.eat === "helyben" ? "HELYBEN" : "ELVITEL"}`, 24).big(0).bold(0).center(0);
     k.bold(1).line(o.src === "pult" ? "PULTOS RENDELÉS" : "ONLINE RENDELÉS").bold(0).line(`Név: ${o.name || ""}`);
     k.line(`Leadva ${bonHm(o.at)}${o.readyAt ? ` · kész kb. ${o.readyAt}` : o.when && o.when !== "asap" ? ` · átvétel ${o.when}` : ""}`);
+    if(o.editedAt) k.center(1).big(1).bold(1).line(`*** MÓDOSÍTVA ${bonHm(o.editedAt)} ***`).big(0).bold(0).center(0).line("Az előző bon érvénytelen – ez a teljes rendelés.");
     if(opt.re) k.bold(1).line("*** ÚJRANYOMTATÁS ***").bold(0);
     k.sep();
     (o.items || []).forEach((r, i) => { if(i) k.line("");
@@ -604,8 +616,9 @@ async function prnSend(bytes){ const P = PRN(), c = prnCfg();
 const bonTried = new Set();
 function bonAuto(){ if(!prnOn() || isReadonly() || !db) return;
   const since = Math.max(Date.now() - 15*60000, +(ls.get("pb.prnSince") || 0));
-  (S.web || []).filter(o => o.status === "accepted" && !o.bonAt && !bonTried.has(o.id) && (o.acceptedAt || o.at || 0) >= since)
-    .forEach(o => { bonTried.add(o.id); enqueue("bonprn", () => bonPrint(o.id, false)); }); }
+  // szerkesztés után a bon újra kimegy (teljes rendelés) – ezért a próbálkozás kulcsa a szerkesztés idejét is tartalmazza
+  (S.web || []).filter(o => o.status === "accepted" && !o.bonAt && !bonTried.has(o.id + ":" + (o.editedAt || 0)) && (o.editedAt || o.acceptedAt || o.at || 0) >= since)
+    .forEach(o => { bonTried.add(o.id + ":" + (o.editedAt || 0)); enqueue("bonprn", () => bonPrint(o.id, false)); }); }
 async function bonClaim(id){ const path = "weborders/" + id, stamp = {bonAt: Date.now(), bonBy: staffName(S.me) || "tablet", bonErr: ""};
   const ok = d => d && !d.bonAt && d.status === "accepted";
   if(db.tx) return db.tx(async t => { const sn = await t.get(path); const d = sn.exists ? sn.data() : null; if(!ok(d)) return null; t.update(path, stamp); return Object.assign({id}, d); });
@@ -733,17 +746,17 @@ function pultView(){ const Q = pultS(), so = (S.pub || {}).soldOut || {};
       const p = m.price != null ? ft(m.price) : ft(Math.min(...m.vars.map(v => v.p))) + (new Set(m.vars.map(v => v.p)).size > 1 ? "-tól" : "");
       return `<button class="pitem ${pb.c ? "c-" + pb.c : ""} ${Q.cur === m.id ? "on" : ""} ${so[m.id] ? "off" : ""}" data-act="pultPick" data-id="${esc(m.id)}" aria-label="${esc(m.name)}">${PULT_ICON[m.id] ? `<span class="pico">${PULT_ICON[m.id]}<span><b>${esc(pb.n || m.name)}</b><span class="small">${so[m.id] ? "elfogyott" : esc(pb.s || "") + p}</span></span></span>` : `<b>${esc(pb.n || m.name)}</b><span class="small">${so[m.id] ? "elfogyott" : p}</span>`}</button>`; }).join("")}</div></div>`).join("");
   const prnLine = prnOn() ? "Ez a tablet nyomtatja a bont." : (S.cfg.printer || {}).host ? "A bont a nyomtatásra beállított tablet nyomtatja." : "Még nincs beállítva bonnyomtató (Több → Konyhai bonnyomtató).";
-  const cart = `<section class="card pcart" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Pultos rendelés</h3>
+  const cart = `<section class="card pcart" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">${Q.edit ? `#${esc(Q.editNo)} szerkesztése` : "Pultos rendelés"}</h3>
     ${Q.cart.length ? `<div>${Q.cart.map((r, i) => `<div class="li" style="align-items:flex-start"><span class="grow"><b>${r.qty}× ${esc(r.name)}</b>${r.opts.length ? `<br><span class="small muted">${esc(r.opts.join(", "))}</span>` : ""}</span><span style="white-space:nowrap">${ft(r.unit * r.qty)}</span><button class="btn sm ghost" data-act="pultDel" data-i="${i}" aria-label="${esc(r.name)} törlése">✕</button></div>`).join("")}</div>` : `<div class="empty">Koppints egy ételre vagy italra.</div>`}
     <div id="pultEatBox" class="${Q.eatErr ? "pneed" : ""}" style="display:flex;flex-direction:column;gap:6px"><span class="label">${Q.eatErr ? "Válaszd ki a folytatáshoz:" : "Helyben vagy elvitel? (kötelező)"}</span>
     <div class="seg peat">${[["helyben","Helyben"],["elvitel","Elvitel"]].map(([k, l]) => `<button class="${Q.eat === k ? "on" : ""} ${Q.eatErr ? "pflash" : ""}" data-act="pultEat" data-k="${k}" aria-pressed="${Q.eat === k}">${l}</button>`).join("")}</div></div>
     <label class="field"><span>Név vagy jel (nem kötelező)</span><input id="pultName" maxlength="40" autocomplete="off" placeholder="pl. Kati, piros sapka" data-f="pult.name" value="${esc(Q.name || "")}"></label>
-    ${pultLoyRow()}
+    ${Q.edit ? "" : pultLoyRow()}
     <div>Összesen: <b>${ft(tot)}</b> · ${qn} tétel</div>
-    <button class="btn pri" style="width:100%;min-height:56px;font-size:1.05rem" data-act="pultSend" ${Q.cart.length && !Q.sending ? "" : "disabled"}>${Q.sending ? "Mentés…" : "Rendelés felvétele"}</button>
+    <button class="btn pri" style="width:100%;min-height:56px;font-size:1.05rem" data-act="pultSend" ${Q.cart.length && !Q.sending ? "" : "disabled"}>${Q.sending ? "Mentés…" : Q.edit ? "Módosítás mentése · új bon" : "Rendelés felvétele"}</button>
     <div class="small muted">${prnLine}</div></section>`;
   const me = meStaff();
-  return `<div class="stack"><div class="wbbar"><button class="btn ghost" data-act="pultBack">‹ Rendelések</button><b style="font-size:1.05rem">Új rendelés</b><span class="grow"></span>${me ? `<button class="who" data-act="switchMe" aria-label="Felhasználó váltása">${esc(me.name)} ▾</button>` : ""}</div>
+  return `<div class="stack"><div class="wbbar"><button class="btn ghost" data-act="pultBack">${Q.edit ? "‹ Mégse" : "‹ Rendelések"}</button><b style="font-size:1.05rem">${Q.edit ? `#${esc(Q.editNo)} szerkesztése` : "Új rendelés"}</b><span class="grow"></span>${me ? `<button class="who" data-act="switchMe" aria-label="Felhasználó váltása">${esc(me.name)} ▾</button>` : ""}</div>
     <div class="pultgrid"><div class="stack">${pultCfg()}${grid}</div><div>${cart}</div></div></div>`; }
 const LOY_N = 10, LOY_EXP = 183*86400000;
 // pecsét-képek: étel = eredeti Piac Büfé logó, kávé = ugyanez a logó kávébabbal a hamburger helyén
@@ -1233,6 +1246,7 @@ function webCard(o){ const ro = isReadonly(), pult = o.src === "pult", first = !
   return `<article class="wbcard ${o.status==="new"||anyNew?"new":""}">
     <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="wbno">#${esc(o.no)}</span><span class="srctag ${pult ? "pult" : "online"}">${pult ? "Pult" : "Online"}</span><b>${esc(o.name)}</b><span class="wbeat ${o.eat==="helyben"?"h":""}">${o.eat==="helyben"?"Helyben":"Elvitel"}</span><span class="grow"></span>
       ${pult && o.status==="accepted" ? `<span class="wbtime">pult · ${placedHm(o)}</span>` : o.status==="accepted" ? `<span class="wbtime ${mins!=null&&mins<=3?"late":""}">kész kb. ${esc(o.readyAt)}${mins!=null ? ` · ${mins>0?mins+" perc":"most"}` : ""}</span>` : o.status==="ready" ? `<span class="wbtime">átvételre vár</span>` : `<span class="wbtime">${o.when==="asap" ? "mielőbb" : "átvétel " + esc(o.when)}</span>`}</div>
+    ${o.editedAt ? `<div class="small" style="color:#7A4300;font-weight:700">✎ módosítva ${esc(bonHm(o.editedAt))}${o.editedBy ? " · " + esc(staffName(o.editedBy) || "") : ""}</div>` : ""}
     ${pult ? `<div class="small muted" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span>felvette ${esc(staffName(o.acceptedBy)||"")} ${placedHm(o)}-kor</span>${bonMini(o)}</div>` : `<div class="small muted" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><a href="tel:${esc(ph)}">${esc(ph.replace(/^\+36(\d\d)(\d{3})(\d{4})$/, "+36 $1 $2 $3"))}</a><span>· leadva ${placed.getHours()}:${pad(placed.getMinutes())}</span>
       ${first ? `<span class="pill" style="background:#FCEFD0;color:#7A4300">Első rendelés – hívd fel</span>` : `<span class="pill" style="background:var(--accent-soft);color:var(--accent)">Visszatérő vásárló</span>`}${bonMini(o)}</div>`}
     <div style="display:flex;flex-direction:column;gap:7px;border-top:1px dashed var(--line);padding-top:8px">${(o.items||[]).map(r => `<div style="display:flex;flex-direction:column;gap:3px"><div class="wbline"><span style="color:var(--accent)">${r.qty}×</span> ${esc(r.name)}</div>${webTags(r.opts)}</div>`).join("")}</div>
@@ -1241,12 +1255,26 @@ function webCard(o){ const ro = isReadonly(), pult = o.src === "pult", first = !
       <div class="wbmins">${[5,10,15,20,25,30].map(m => `<button class="btn pri" data-act="webAccept" data-id="${esc(o.id)}" data-m="${m}" aria-label="${m} perc"><b style="font-size:1.15rem">${m}</b><span style="font-size:.7rem">perc</span></button>`).join("")}</div></div>` : ""}
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="small muted">Fizetendő: <b style="color:var(--fg)">${ft(grand)}</b>${adds.length ? " (pótrendeléssel)" : ""}</span><span class="grow"></span>
       ${ro ? "" : o.status==="new" ? (S.f.webPick===o.id ? "" : `${first ? `<a class="btn sm ghost" href="tel:${esc(ph)}">Hívás</a>` : ""}<button class="btn sm ghost" data-act="webReject" data-id="${esc(o.id)}">${S.f.webRej===o.id ? "Biztosan?" : "Elutasít"}</button>${first ? `<button class="btn sm dng" data-act="webBlock" data-id="${esc(o.id)}">${S.f.webBlk===o.id ? "Tiltod?" : "Tilt"}</button>` : ""}<button class="btn pri" data-act="webPick" data-id="${esc(o.id)}">Elfogad</button>`)
-        : o.status==="accepted" ? `<button class="btn pri" data-act="webReady" data-id="${esc(o.id)}">Kész ✓</button>`
+        : o.status==="accepted" ? `<button class="btn sm ghost" data-act="webEdit" data-id="${esc(o.id)}">✎ Szerkesztés</button><button class="btn pri" data-act="webReady" data-id="${esc(o.id)}">Kész ✓</button>`
         : o.status==="ready" ? `${pult ? "" : `<button class="btn sm ghost" data-act="webNoShow" data-id="${esc(o.id)}">${S.f.webNs===o.id ? "Biztosan?" : "Nem jött el"}</button>`}<button class="btn pri" data-act="webDone" data-id="${esc(o.id)}">Átadva</button>` : ""}</div>
   </article>`; }
+// Készül oszlop kis nézete: kis kártya (szám, Pult/Online, Helyben/Elvitel, tételek egy sorban, idő, összeg) – koppintásra kinyílik
+const wbBig = () => ls.get("pb.wbBig") === "1";
+function webMini(o){ const pult = o.src === "pult", adds = (S.web||[]).filter(a => a.parent === o.id),
+  grand = (o.total||0) + adds.filter(a => a.status !== "rejected" && a.status !== "cancelled").reduce((x,a) => x + (a.total||0), 0),
+  its = (o.items||[]).map(r => (r.qty > 1 ? r.qty + "× " : "") + r.name).join(", ");
+  return `<button class="wbmini ${adds.some(a => a.status === "new") ? "new" : ""}" data-act="wbOpen" data-id="${esc(o.id)}" aria-label="#${esc(o.no)} megnyitása">
+    <span class="wbmt"><span class="wbno">#${esc(o.no)}</span><span class="srctag ${pult ? "pult" : "online"}">${pult ? "Pult" : "Online"}</span><span class="wbeat ${o.eat==="helyben"?"h":""}">${o.eat==="helyben"?"Helyben":"Elvitel"}</span></span>
+    ${o.name && o.name !== "Pult" ? `<b class="small">${esc(o.name)}</b>` : ""}
+    <span class="wbmi">${esc(its)}${adds.length ? " + pótrendelés" : ""}</span>
+    <span class="wbmf"><span>${o.editedAt ? "✎ " : ""}${pult ? placedHm(o) : "kész " + esc(o.readyAt || "")}</span><span class="grow"></span><b>${ft(grand)}</b></span></button>`; }
 function webView(){ const ro = isReadonly(), W = S.web||[], pub = S.pub||{}, so = pub.soldOut||{};
   const col = (t, st, c) => { const os = W.filter(o => o.status === st && !(o.parent && W.some(p => p.id === o.parent))).sort((a,b) => st==="accepted" ? String(a.readyAt||placedHm(a)).localeCompare(String(b.readyAt||placedHm(b)), "hu", {numeric:true}) : a.at - b.at);
-    return `<section class="wbcol"><h3><span aria-hidden="true" style="width:11px;height:11px;border-radius:99px;background:${c};display:inline-block"></span>${t} <span class="muted small">${os.length}</span></h3>${os.length ? os.map(webCard).join("") : `<div class="muted small" style="padding:14px 6px;text-align:center">Nincs itt rendelés.</div>`}</section>`; };
+    const mini = st === "accepted" && !wbBig();
+    const body = !os.length ? `<div class="muted small" style="padding:14px 6px;text-align:center">Nincs itt rendelés.</div>`
+      : mini ? `<div class="wbminis">${os.map(o => S.f.wbOpen === o.id ? `<div class="wbopen">${webCard(o)}<button class="btn sm ghost" data-act="wbClose">▴ Összecsuk</button></div>` : webMini(o)).join("")}</div>`
+      : os.map(webCard).join("");
+    return `<section class="wbcol"><h3><span aria-hidden="true" style="width:11px;height:11px;border-radius:99px;background:${c};display:inline-block"></span>${t} <span class="muted small">${os.length}</span>${st === "accepted" ? `<span class="grow"></span><button class="btn sm ghost" data-act="wbBigT" aria-pressed="${wbBig()}">${wbBig() ? "Kis nézet" : "Nagy nézet"}</button>` : ""}</h3>${body}</section>`; };
   const closed = W.filter(o => !o.parent && ["done","rejected","noshow","cancelled"].includes(o.status));
   const soN = WEB_ITEMS.filter(([k]) => so[k]).length, me = meStaff();
   const stTxt = pub.paused ? `<span style="color:var(--danger)">szünetel</span>` : `fogadjuk`;
@@ -2238,7 +2266,7 @@ const A = {
   tmrStop(){ tmr.ring = false; tmr.end = 0; tmr.total = 0; tmrSave(); render(); tmrNotif(); },
   /* pultos rendelés */
   pultOpen(){ S.tab = "order"; S.sub = "pult"; pultS(); window.scrollTo(0,0); render(); },
-  pultBack(){ S.sub = null; render(); },
+  pultBack(){ if(S.pult && S.pult.edit){ S.pult = S.pultBak || null; S.pultBak = null; } S.sub = null; render(); },
   pultPick(d){ const it = MENU.find(m => m.id === d.id); if(!it) return; const Q = pultS();
     if(((S.pub||{}).soldOut||{})[it.id]) toast(`${it.name}: elfogyottnak van jelölve, de felvehető.`);
     Q.cur = it.id; Q.sel = newSel(it); Q.qty = 1; render(); setTimeout(() => { const e = $(".pcfg"); if(e && e.scrollIntoView) e.scrollIntoView({block:"nearest", behavior:"smooth"}); }, 0); },
@@ -2258,6 +2286,16 @@ const A = {
   async pultSend(){ const Q = pultS(); if(!Q.cart.length || Q.sending) return;
     if(!Q.eat){ Q.eatErr = (Q.eatErr || 0) + 1; render(); const bx = $("#pultEatBox"); if(bx && bx.scrollIntoView) bx.scrollIntoView({block: "center", behavior: "smooth"}); try{ navigator.vibrate && navigator.vibrate(60); }catch(e){} return; }
     if(Q.cur) return toast("Előbb add hozzá (vagy Mégse) a nyitott tételt.");
+    if(Q.edit){ const o = (S.web||[]).find(x => x.id === Q.edit); if(!o || o.status !== "accepted"){ toast("Ez a rendelés már nem készül – nem menthető."); S.pult = S.pultBak || null; S.pultBak = null; S.sub = null; render(); return; }
+      const now = Date.now(), upd = { items: Q.cart.map(r => ({id: r.id, name: r.name, opts: r.opts, unit: r.unit, qty: r.qty})),
+        total: Q.cart.reduce((a, r) => a + r.unit * r.qty, 0), qtyTotal: Q.cart.reduce((a, r) => a + r.qty, 0), eat: Q.eat,
+        editedAt: now, editedBy: S.me, edits: (o.edits || 0) + 1, bonAt: 0, bonErr: "" };
+      if(o.src === "pult") upd.name = String(Q.name||"").trim().slice(0, 40) || "Pult";
+      Q.sending = true; render();
+      try{ await write("weborders/" + Q.edit, r => r.update(upd)); }catch(e){ Q.sending = false; render(); return; }
+      Object.assign(o, upd); S.pult = S.pultBak || null; S.pultBak = null; S.sub = null; S.f.wbOpen = o.id; render();
+      toast(`#${o.no} módosítva${(S.cfg.printer||{}).host ? " – új, teljes bon nyomtatódik." : "."}`, 6000);
+      bonAuto(); return; }
     const now = Date.now(), doc = { no: pultNo(), at: now, name: String(Q.name||"").trim().slice(0, 40) || "Pult", phone: "", eat: Q.eat, when: "asap", src: "pult",
       items: Q.cart.map(r => ({id: r.id, name: r.name, opts: r.opts, unit: r.unit, qty: r.qty})),
       total: Q.cart.reduce((a, r) => a + r.unit * r.qty, 0), qtyTotal: Q.cart.reduce((a, r) => a + r.qty, 0),
@@ -2319,6 +2357,15 @@ const A = {
   async webAccept(d){ const m = +d.m, t = new Date(Date.now() + m*60000), readyAt = t.getHours() + ":" + pad(t.getMinutes()); S.f.webPick = null;
     const o = S.web.find(x=>x.id===d.id); if(o){ o.status = "accepted"; o.readyAt = readyAt; o.mins = m; } render();
     await write("weborders/"+d.id, r => r.update({status:"accepted", mins:m, readyAt, acceptedAt:Date.now(), acceptedBy:S.me})); },
+  wbOpen(d){ S.f.wbOpen = d.id; render(); },
+  wbClose(){ S.f.wbOpen = null; render(); },
+  wbBigT(){ ls.set("pb.wbBig", wbBig() ? "0" : "1"); S.f.wbOpen = null; render(); },
+  // utólagos szerkesztés (Készül): a rendelő felület a rendelés tételeivel; mentéskor új, teljes bon megy ki
+  webEdit(d){ const o = (S.web||[]).find(x => x.id === d.id); if(!o || o.status !== "accepted") return;
+    if(S.pult && !S.pult.edit && (S.pult.cart.length || S.pult.cur)) S.pultBak = S.pult;
+    S.pult = {cart: (o.items||[]).map(r => ({id: r.id, name: r.name, opts: (r.opts||[]).slice(), unit: r.unit, qty: r.qty})), cur: null, sel: null, qty: 1,
+      eat: o.eat || null, name: o.name === "Pult" ? "" : (o.name || ""), sending: false, edit: o.id, editNo: o.no};
+    S.tab = "order"; S.sub = "pult"; window.scrollTo(0,0); render(); },
   async webReady(d){ const o = S.web.find(x=>x.id===d.id); if(o) o.status = "ready"; render(); await write("weborders/"+d.id, r => r.update({status:"ready", readyAtTs:Date.now()})); },
   async webDone(d){ const o = S.web.find(x=>x.id===d.id); if(!o) return; o.status = "done"; render();
     await write("weborders/"+d.id, r => r.update({status:"done", doneAt:Date.now()})); await webCloseAdds(o.id, "done");
