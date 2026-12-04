@@ -57,6 +57,9 @@ await p.click('.wbopen [data-act=webEdit]').catch(async()=>{ await p.click(`.wbm
 await p.click('[data-act=pultBack]'); await p.waitForTimeout(150);
 ok(await p.evaluate(()=>window.__prints.length) === 4, 'Mégse: nincs új bon');
 ok(await p.evaluate(()=>S.pult && S.pult.cart.length === 1 && S.pult.cart[0].id === 'hb' && !S.pult.edit), 'a félbehagyott új rendelés megmaradt');
+// bonhiba a kis kártyán is látszik
+await p.click('[data-act=wbClose]'); await p.evaluate(id => firebase.firestore().doc('weborders/' + id).update({bonErr:'kapcsolódás elutasítva'}), id1); await p.waitForTimeout(200);
+ok(/Bon nem jött ki/.test(await p.textContent(`.wbmini[data-id="${id1}"]`)), 'kis kártyán is látszik: Bon nem jött ki');
 // nagy nézet kapcsoló
 await p.click('[data-act=wbBigT]'); await p.waitForTimeout(150);
 ok(await p.locator('.wbmini').count() === 0 && await p.locator('.wbcard [data-act=webEdit]').count() === 2, 'Nagy nézet: teljes kártyák Szerkesztés gombbal');

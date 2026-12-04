@@ -6,7 +6,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'HIBA ') + m); i
 const p = await b.newPage({viewport:{width:1280,height:900}}); p.on('pageerror', e=>{ console.log('PAGEERR', e.message); fail++; });
 await p.addInitScript(()=>{ window.__prints = []; window.__prnFail = false;
   window.__bonPrinter = { print: async o => { if(window.__prnFail) throw new Error('kapcsolódás elutasítva'); window.__prints.push(o); return {ok:true}; } };
-  localStorage.setItem('pb.prnOn','1'); });
+  localStorage.setItem('pb.prnOn','1'); localStorage.setItem('pb.wbBig','1'); });
 await p.goto('file://'+__dirname+'/mockyr.html'); await p.waitForTimeout(300);
 await p.fill('#lgPw','titok'); await p.click('[data-act=fbLogin]'); await p.waitForTimeout(400);
 await p.click('[data-act=pickMe][data-id=b]'); await p.waitForTimeout(300);

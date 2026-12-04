@@ -413,6 +413,7 @@ body.wide #app{max-width:1400px}
 .wbminis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 .wbmini{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 10px;color:var(--fg);font:inherit;min-height:96px;cursor:pointer}
 .wbmini.new{border:2px solid #E8890C}
+.wbmini.err{border:2px solid var(--danger)}
 .wbmini .wbno{font-size:1.3rem}
 .wbmt{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .wbmt .wbeat{font-size:.7rem;padding:2px 6px}
@@ -1263,9 +1264,10 @@ const wbBig = () => ls.get("pb.wbBig") === "1";
 function webMini(o){ const pult = o.src === "pult", adds = (S.web||[]).filter(a => a.parent === o.id),
   grand = (o.total||0) + adds.filter(a => a.status !== "rejected" && a.status !== "cancelled").reduce((x,a) => x + (a.total||0), 0),
   its = (o.items||[]).map(r => (r.qty > 1 ? r.qty + "× " : "") + r.name).join(", ");
-  return `<button class="wbmini ${adds.some(a => a.status === "new") ? "new" : ""}" data-act="wbOpen" data-id="${esc(o.id)}" aria-label="#${esc(o.no)} megnyitása">
+  return `<button class="wbmini ${adds.some(a => a.status === "new") ? "new" : ""} ${o.bonErr ? "err" : ""}" data-act="wbOpen" data-id="${esc(o.id)}" aria-label="#${esc(o.no)} megnyitása">
     <span class="wbmt"><span class="wbno">#${esc(o.no)}</span><span class="srctag ${pult ? "pult" : "online"}">${pult ? "Pult" : "Online"}</span><span class="wbeat ${o.eat==="helyben"?"h":""}">${o.eat==="helyben"?"Helyben":"Elvitel"}</span></span>
     ${o.name && o.name !== "Pult" ? `<b class="small">${esc(o.name)}</b>` : ""}
+    ${o.bonErr ? `<span class="pill" style="background:#FBE3DE;color:var(--danger);align-self:flex-start">Bon nem jött ki</span>` : ""}
     <span class="wbmi">${esc(its)}${adds.length ? " + pótrendelés" : ""}</span>
     <span class="wbmf"><span>${o.editedAt ? "✎ " : ""}${pult ? placedHm(o) : "kész " + esc(o.readyAt || "")}</span><span class="grow"></span><b>${ft(grand)}</b></span></button>`; }
 function webView(){ const ro = isReadonly(), W = S.web||[], pub = S.pub||{}, so = pub.soldOut||{};
