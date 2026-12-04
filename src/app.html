@@ -136,6 +136,7 @@ textarea{min-height:70px;resize:vertical}
 #callBar{position:fixed;top:0;left:0;right:0;z-index:55;height:48px;display:flex;align-items:center;gap:10px;padding:0 12px;background:#1F8A4C;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #callBar .cbt{font-variant-numeric:tabular-nums;font-weight:700}
 #callBar .cbbtn{min-height:36px;padding:0 14px;border-radius:10px;border:2px solid rgba(255,255,255,.8);background:transparent;color:#fff;font-weight:700;font-size:.95rem}
+#callBar .cbspk.on{background:#fff;color:#1F8A4C;border-color:#fff}
 #callBar .cbend{background:#C0392B;border-color:#C0392B}
 body.incall{padding-top:48px}
 body.incall .top{top:48px}
@@ -1393,7 +1394,7 @@ setInterval(() => { if(!dimOn()){ dimSet(false); return; } if(dimAlert()){ dimWa
 // Előtérben lévő appnál az Android csak kis sávot mutat a hívásról – ezért saját nagy ablak „Fogadás / Elutasítás” gombbal.
 // Telefonos rendelés: csörgéskor megnyílik az Új rendelés, fogadás után ott marad; felül hívássáv (idő, Bontás).
 const callPlug = () => { if(window.__callPlug) return window.__callPlug; const C = window.Capacitor; return (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.Call) || null; };
-const call = { state: "idle", st: null, busy: false, prev: null, talked: false, since: 0 };
+const call = { state: "idle", st: null, busy: false, prev: null, talked: false, since: 0, spk: false };
 const callFmt = ms => { const t = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 function callRender(){
   window.__callBusy = call.state !== "idle";
@@ -1415,6 +1416,7 @@ function callRender(){
   if(call.state === "offhook"){
     if(!bar){ bar = document.createElement("div"); bar.id = "callBar"; bar.setAttribute("role", "status"); document.body.appendChild(bar); }
     bar.innerHTML = `<span class="cbico" aria-hidden="true">📞</span><b>Hívás folyamatban</b><span class="cbt">${callFmt(Date.now() - call.since)}</span><span class="grow"></span>
+      <button class="cbbtn cbspk ${call.spk ? "on" : ""}" data-call="speaker" aria-pressed="${call.spk}">🔊 Hangszóró ${call.spk ? "BE" : "KI"}</button>
       <button class="cbbtn" data-call="screen">Hívásképernyő</button>${canAns ? `<button class="cbbtn cbend" data-call="reject">Bontás</button>` : ""}`;
   }
 }
@@ -1434,7 +1436,10 @@ function callState(st){
   const was = call.state; call.state = st || "idle";
   if(call.state !== "idle") dimWake();
   if(call.state === "ringing" && was !== "ringing"){ call.talked = false; callOpenOrder(); }
-  if(call.state === "offhook" && was !== "offhook"){ call.since = Date.now(); if(was === "ringing") call.talked = true; }
+  if(call.state === "offhook" && was !== "offhook"){ call.since = Date.now(); if(was === "ringing") call.talked = true;
+    call.spk = was === "ringing" && !!(call.st && call.st.autoSpeaker !== false);
+    // a bővítmény magától kihangosít; pár mp múlva lekérdezzük a valós állapotot
+    setTimeout(async () => { const P = callPlug(); if(!P || call.state !== "offhook") return; try{ const st = await P.status(); call.st = st; call.spk = !!st.speaker; callRender(); }catch(e){} }, 3500); }
   if(call.state === "idle" && was !== "idle"){ callBack(); call.talked = false; }
   callRender();
 }
@@ -1443,6 +1448,8 @@ async function callAct(a){
   try{
     if(a === "answer"){ await P.answer(); call.talked = true; }
     else if(a === "reject"){ await P.reject(); }
+    else if(a === "speaker"){ const want = !call.spk, r = await P.speaker({on: want}); call.spk = !!(r && r.on); callRender();
+      if(call.spk !== want) toast("Ez a tablet nem engedi innen – a Hívásképernyő gombbal kapcsold.", 6000); }
     else { await P.showCallScreen(); }
   }catch(e){ try{ await P.showCallScreen(); }catch(e2){ toast("Nem sikerült – használd a felső sávot."); } }
   call.busy = false;
@@ -1862,6 +1869,7 @@ function moreView(){
     ${BACKEND==="fb" ? `<button data-act="goSub" data-sub="apk"><span class="grow">Android app letöltése<small>${isNativeApp() ? "új verzió – böngészőből" : "csak belépett munkatársnak"}</small></span>›</button>` : ""}
     ${dimPlug() ? `<button data-act="dimToggle"><span class="grow">Kijelző elsötétítése<small>${dimOn() ? "BE – 1 perc érintés nélkül minimális fényerő" : "KI"}</small></span>${dimOn() ? "BE" : "KI"}</button>` : ""}
     ${callPlug() && call.st && call.st.sim ? `<button data-act="callEnable"><span class="grow">Hívásjelzés az app felett<small>${call.st.granted ? (call.st.canAnswer ? "BE – hívásnál nagy Fogadás ablak, és megnyílik az Új rendelés" : "BE – csak jelzés, a fogadás a felső sávban") : "KI – érintsd meg az engedélyezéshez"}</small></span>${call.st.granted ? "BE" : "KI"}</button>` : ""}
+    ${callPlug() && call.st && call.st.sim && call.st.granted ? `<button data-act="callAutoSpk"><span class="grow">Hívás felvétele kihangosítva<small>${call.st.autoSpeaker !== false ? "BE – felvételkor rögtön a hangszóró szól" : "KI – a hangszóró a hívássávban kapcsolható"}</small></span>${call.st.autoSpeaker !== false ? "BE" : "KI"}</button>` : ""}
     ${callPlug() && call.st && call.st.sim && call.st.granted ? `<button data-act="callFront"><span class="grow">Rendelő app hívás közben<small>${call.st.front ? "BE – felvétel után az app jön előre, nem a hívásképernyő" : "KI – érintsd meg, majd kapcsold be: „Megjelenítés más alkalmazások felett”"}</small></span>${call.st.front ? "BE" : "KI"}</button>` : ""}
     ${BACKEND==="fb" ? `<button data-act="goSub" data-sub="bon"><span class="grow">Konyhai bonnyomtató<small>${prnOn() ? "Ez a tablet nyomtat" : (S.cfg.printer||{}).host ? "Beállítva · ez az eszköz nem nyomtat" : "Még nincs beállítva"}</small></span>›</button>` : ""}
     <button data-act="goSub" data-sub="settings"><span class="grow">Beállítások<small>${isAdmin()?"Kollégák, hűtők, zárva tartás":"Admin belépés"}</small></span>›</button>
@@ -2175,6 +2183,7 @@ const A = {
   async pultLoyFind(){ const Q = pultS(); try{ await pultLoySet(await loyResolve(Q.loyIn)); }catch(e){ toast(e.message || "Nem sikerült."); } },
   pultLoyScan(){ loyScanCb = ph => loyKey(ph).then(k => pultLoySet({ph, k, via: "qr"})); loyScanStart(); },
   pultLoyX(){ pultS().loy = null; render(); },
+  async callAutoSpk(){ const P = callPlug(); if(!P) return; try{ call.st = await P.setAutoSpeaker({on: call.st.autoSpeaker === false}); }catch(e){} render(); },
   async callFront(){ const P = callPlug(); if(!P) return;
     if(call.st && call.st.front){ toast("Már be van kapcsolva."); return; }
     toast("A megnyíló oldalon kapcsold be: „Megjelenítés más alkalmazások felett”, majd lépj vissza.", 8000);

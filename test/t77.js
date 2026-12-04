@@ -7,7 +7,9 @@ await p.addInitScript(()=>{ window.__bright = []; window.__screenPlug = { setBri
   window.__calls = []; window.__granted = false;
   window.__callPlug = {
     addListener(ev, fn){ window.__fire = fn; },
-    status: async () => ({ sim: true, granted: window.__granted, canAnswer: window.__granted, state: 'idle', front: !!window.__front }),
+    status: async () => ({ sim: true, granted: window.__granted, canAnswer: window.__granted, state: window.__st || 'idle', front: !!window.__front, autoSpeaker: window.__auto !== false, speaker: !!window.__spk }),
+    speaker: async o => { window.__calls.push('spk' + o.on); window.__spk = o.on; return { on: o.on }; },
+    setAutoSpeaker: async o => { window.__auto = o.on; return { sim: true, granted: true, canAnswer: true, state: 'idle', front: !!window.__front, autoSpeaker: o.on, speaker: false }; },
     openFrontSettings: async () => { window.__calls.push('front'); window.__front = true; },
     enable: async () => { window.__calls.push('enable'); window.__granted = true; return { sim: true, granted: true, canAnswer: true, state: 'idle' }; },
     answer: async () => { window.__calls.push('answer'); }, reject: async () => { window.__calls.push('reject'); },
@@ -29,8 +31,13 @@ await p.evaluate(()=>window.__fire({state:'offhook'})); await p.waitForTimeout(1
 ok(!(await p.$('#callLayer')), 'felvétel után eltűnik az ablak');
 ok(await p.isVisible('#callBar [data-call=reject]') && /Hívás folyamatban/.test(await p.textContent('#callBar')), 'hívás közben felül hívássáv Bontás gombbal');
 ok(await p.evaluate(()=>S.sub === 'pult'), 'hívás közben az Új rendelés látszik');
+ok(/Hangszóró BE/.test(await p.textContent('#callBar')), 'felvételkor rögtön kihangosítva (Hangszóró BE)');
+await p.click('#callBar [data-call=speaker]'); await p.waitForTimeout(200);
+ok(/Hangszóró KI/.test(await p.textContent('#callBar')) && await p.evaluate(()=>window.__calls.includes('spkfalse')), 'Hangszóró gomb kikapcsolja');
+await p.click('#callBar [data-call=speaker]'); await p.waitForTimeout(200);
+ok(/Hangszóró BE/.test(await p.textContent('#callBar')), 'Hangszóró gomb visszakapcsolja');
 await p.click('[data-act=pultPick]'); await p.waitForTimeout(200);
-await p.screenshot({path: __dirname + '/../shot77b.png'});
+await p.screenshot({path: __dirname + '/../shot77b.png', clip:{x:0,y:0,width:1280,height:60}});
 ok(await p.evaluate(()=>updBusy()), 'hívás közben nem frissít újratöltéssel');
 await p.evaluate(()=>{ dim.last = Date.now() - 120000; }); await p.waitForTimeout(1300);
 ok(await p.evaluate(()=>!dim.dark), 'hívás közben nem sötétül el');
@@ -48,4 +55,7 @@ ok(/Hívásjelzés az app felett/.test(await p.textContent('body')), 'Több men�
 ok(/Rendelő app hívás közben.*KI/.test(await p.textContent('body')), 'Több menüben ott a „Rendelő app hívás közben” (KI)');
 await p.click('[data-act=callFront]'); await p.waitForTimeout(200);
 ok(await p.evaluate(()=>window.__calls.includes('front')), 'megnyitja a „Megjelenítés más alkalmazások felett” beállítást');
+ok(/Hívás felvétele kihangosítva.*BE/.test(await p.textContent('body')), 'Több: Hívás felvétele kihangosítva – alapból BE');
+await p.click('[data-act=callAutoSpk]'); await p.waitForTimeout(200);
+ok(await p.evaluate(()=>window.__auto === false) && /Hívás felvétele kihangosítva.*KI/.test(await p.textContent('body')), 'kikapcsolható');
 console.log(fail ? `\n${fail} HIBA` : '\nMINDEN OK'); await b.close(); process.exit(fail ? 1 : 0); })();

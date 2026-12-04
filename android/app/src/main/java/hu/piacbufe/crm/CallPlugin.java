@@ -4,6 +4,9 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.net.Uri;
@@ -90,6 +93,12 @@ public class CallPlugin extends Plugin {
             Handler h = new Handler(Looper.getMainLooper());
             for (int ms : new int[]{ 300, 800, 1500, 2500, 4000 }) h.postDelayed(this::bringToFront, ms);
         }
+        // bejövő hívás felvételekor rögtön kihangosít (nagy tablet, nem tesszük fülhöz) – a telefon-app
+        // a felvételkor visszaállíthatja, ezért többször is beállítjuk
+        if ("offhook".equals(s) && rang && autoSpeaker()) {
+            Handler h = new Handler(Looper.getMainLooper());
+            for (int ms : new int[]{ 200, 700, 1500, 3000 }) h.postDelayed(() -> setSpeaker(true), ms);
+        }
         if ("idle".equals(s)) { answeredAt = 0; rang = false; }
         JSObject o = new JSObject();
         o.put("state", s);
@@ -131,6 +140,49 @@ public class CallPlugin extends Plugin {
         } catch (Exception ignored) {}
     }
 
+    private SharedPreferences prefs() { return getContext().getSharedPreferences("pbcall", Context.MODE_PRIVATE); }
+    private boolean autoSpeaker() { return prefs().getBoolean("autoSpeaker", true); }
+
+    @SuppressWarnings("deprecation")
+    private boolean isSpeaker() {
+        try {
+            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                AudioDeviceInfo d = am.getCommunicationDevice();
+                if (d != null) return d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER;
+            }
+            return am.isSpeakerphoneOn();
+        } catch (Exception e) { return false; }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void setSpeaker(boolean on) {
+        try {
+            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (on) {
+                    for (AudioDeviceInfo d : am.getAvailableCommunicationDevices())
+                        if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) { am.setCommunicationDevice(d); break; }
+                } else am.clearCommunicationDevice();
+            }
+            am.setSpeakerphoneOn(on);
+        } catch (Exception ignored) {}
+    }
+
+    /** Hangszóró be/ki hívás közben. {on: true|false} → {on} (a tényleges állapot) */
+    @PluginMethod
+    public void speaker(PluginCall call) {
+        setSpeaker(call.getBoolean("on", true));
+        new Handler(Looper.getMainLooper()).postDelayed(() -> { JSObject o = new JSObject(); o.put("on", isSpeaker()); call.resolve(o); }, 300);
+    }
+
+    /** Bejövő hívás felvétele rögtön kihangosítva (alapból BE). {on} */
+    @PluginMethod
+    public void setAutoSpeaker(PluginCall call) {
+        prefs().edit().putBoolean("autoSpeaker", call.getBoolean("on", true)).apply();
+        call.resolve(statusObj());
+    }
+
     private class CallCb extends TelephonyCallback implements TelephonyCallback.CallStateListener {
         @Override public void onCallStateChanged(int state) { onState(state); }
     }
@@ -141,6 +193,8 @@ public class CallPlugin extends Plugin {
         o.put("granted", has(Manifest.permission.READ_PHONE_STATE));
         o.put("canAnswer", canAnswer());
         o.put("state", last);
+        o.put("autoSpeaker", autoSpeaker());
+        o.put("speaker", isSpeaker());
         // „Megjelenítés más alkalmazások felett”: enélkül az Android nem engedi a háttérből visszahozni az appot
         o.put("front", Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(getContext()));
         return o;
