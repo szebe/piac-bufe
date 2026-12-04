@@ -6,6 +6,8 @@ import android.app.ActivityManager;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
+import android.net.Uri;
+import android.provider.Settings;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -45,6 +47,7 @@ public class CallPlugin extends Plugin {
     private Object listener; // TelephonyCallback (Android 12+) vagy PhoneStateListener
     private String last = "idle";
     private long answeredAt = 0; // az appból fogadott hívás ideje – utána az app maradjon elöl (rendelésfelvétel)
+    private boolean rang = false;  // csörgött → a felvett hívás bejövő (kimenő hívásnál nem hozzuk előre az appot)
 
     @Override
     public void load() { startListening(); }
@@ -80,12 +83,14 @@ public class CallPlugin extends Plugin {
                 } catch (Exception ignored) {}
             });
         }
-        if ("offhook".equals(s) && System.currentTimeMillis() - answeredAt < 5000) {
+        if ("ringing".equals(s)) rang = true;
+        // bejövő hívás felvétele után (akár az app, akár a telefon zöld gombjával) a telefon-app előrehozza a saját
+        // teljes képernyős hívásablakát – ilyenkor többször is visszahozzuk a rendelő appot
+        if ("offhook".equals(s) && (rang || System.currentTimeMillis() - answeredAt < 5000)) {
             Handler h = new Handler(Looper.getMainLooper());
-            h.postDelayed(this::bringToFront, 600);
-            h.postDelayed(this::bringToFront, 1500);
+            for (int ms : new int[]{ 300, 800, 1500, 2500, 4000 }) h.postDelayed(this::bringToFront, ms);
         }
-        if ("idle".equals(s)) answeredAt = 0;
+        if ("idle".equals(s)) { answeredAt = 0; rang = false; }
         JSObject o = new JSObject();
         o.put("state", s);
         notifyListeners("callState", o, true);
@@ -136,6 +141,8 @@ public class CallPlugin extends Plugin {
         o.put("granted", has(Manifest.permission.READ_PHONE_STATE));
         o.put("canAnswer", canAnswer());
         o.put("state", last);
+        // „Megjelenítés más alkalmazások felett”: enélkül az Android nem engedi a háttérből visszahozni az appot
+        o.put("front", Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(getContext()));
         return o;
     }
 
@@ -178,6 +185,24 @@ public class CallPlugin extends Plugin {
             t.endCall();
             call.resolve();
         } catch (Exception e) { call.reject("Nem sikerült elutasítani: " + e.getMessage()); }
+    }
+
+    /** A „Megjelenítés más alkalmazások felett” beállítás megnyitása ennél az appnál. */
+    @PluginMethod
+    public void openFrontSettings(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i);
+                call.resolve();
+            } catch (Exception e2) { call.reject("Nem sikerült megnyitni a beállítást."); }
+        }
     }
 
     /** A rendszer saját hívásképernyője – csak külön gombra (hangszóró, bontás stb.). */

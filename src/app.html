@@ -1459,6 +1459,8 @@ async function callInit(){
   }catch(e){}
 }
 setTimeout(callInit, 1500);
+document.addEventListener("visibilitychange", async () => { const P = callPlug(); if(!P || document.hidden || !call.st) return;
+  try{ const f = !!call.st.front; call.st = await P.status(); if(!!call.st.front !== f && S.tab === "more") render(); }catch(e){} });
 /* ---------- konyhai időzítő a Főoldalon (eszközönként, nem szinkronizál) ---------- */
 const TMR_NID = 9001;
 // időzítő hangja: 2 × 4 pittyenés (~1,9 mp), egyszer szól. Ugyanez a fájl: android/app/src/main/res/raw/idozito_pittyeges.mp3 (értesítés)
@@ -1860,6 +1862,7 @@ function moreView(){
     ${BACKEND==="fb" ? `<button data-act="goSub" data-sub="apk"><span class="grow">Android app letöltése<small>${isNativeApp() ? "új verzió – böngészőből" : "csak belépett munkatársnak"}</small></span>›</button>` : ""}
     ${dimPlug() ? `<button data-act="dimToggle"><span class="grow">Kijelző elsötétítése<small>${dimOn() ? "BE – 1 perc érintés nélkül minimális fényerő" : "KI"}</small></span>${dimOn() ? "BE" : "KI"}</button>` : ""}
     ${callPlug() && call.st && call.st.sim ? `<button data-act="callEnable"><span class="grow">Hívásjelzés az app felett<small>${call.st.granted ? (call.st.canAnswer ? "BE – hívásnál nagy Fogadás ablak, és megnyílik az Új rendelés" : "BE – csak jelzés, a fogadás a felső sávban") : "KI – érintsd meg az engedélyezéshez"}</small></span>${call.st.granted ? "BE" : "KI"}</button>` : ""}
+    ${callPlug() && call.st && call.st.sim && call.st.granted ? `<button data-act="callFront"><span class="grow">Rendelő app hívás közben<small>${call.st.front ? "BE – felvétel után az app jön előre, nem a hívásképernyő" : "KI – érintsd meg, majd kapcsold be: „Megjelenítés más alkalmazások felett”"}</small></span>${call.st.front ? "BE" : "KI"}</button>` : ""}
     ${BACKEND==="fb" ? `<button data-act="goSub" data-sub="bon"><span class="grow">Konyhai bonnyomtató<small>${prnOn() ? "Ez a tablet nyomtat" : (S.cfg.printer||{}).host ? "Beállítva · ez az eszköz nem nyomtat" : "Még nincs beállítva"}</small></span>›</button>` : ""}
     <button data-act="goSub" data-sub="settings"><span class="grow">Beállítások<small>${isAdmin()?"Kollégák, hűtők, zárva tartás":"Admin belépés"}</small></span>›</button>
   </div>`;
@@ -2172,8 +2175,12 @@ const A = {
   async pultLoyFind(){ const Q = pultS(); try{ await pultLoySet(await loyResolve(Q.loyIn)); }catch(e){ toast(e.message || "Nem sikerült."); } },
   pultLoyScan(){ loyScanCb = ph => loyKey(ph).then(k => pultLoySet({ph, k, via: "qr"})); loyScanStart(); },
   pultLoyX(){ pultS().loy = null; render(); },
+  async callFront(){ const P = callPlug(); if(!P) return;
+    if(call.st && call.st.front){ toast("Már be van kapcsolva."); return; }
+    toast("A megnyíló oldalon kapcsold be: „Megjelenítés más alkalmazások felett”, majd lépj vissza.", 8000);
+    try{ await P.openFrontSettings(); }catch(e){ toast("Android Beállítások → Alkalmazások → Piac Büfé → Megjelenítés más alkalmazások felett: BE", 9000); } },
   async callEnable(){ const P = callPlug(); if(!P) return; try{ call.st = await P.enable(); }catch(e){} render();
-    if(call.st && call.st.granted) toast("Bekapcsolva: bejövő hívásnál nagy ablak jelenik meg az app felett.");
+    if(call.st && call.st.granted) toast(call.st.front ? "Bekapcsolva: bejövő hívásnál nagy ablak jelenik meg az app felett." : "Bekapcsolva. Még kapcsold be alatta: „Rendelő app hívás közben”.", 7000);
     else toast("Nincs engedély. Android Beállítások → Alkalmazások → Piac Büfé → Engedélyek → Telefon: Engedélyezés.", 7000); },
   dimToggle(){ ls.set("pb.dim", dimOn() ? "0" : "1"); dimWake(); render(); toast(dimOn() ? "Bekapcsolva: 1 perc érintés nélkül elsötétül a kijelző." : "Kikapcsolva: a kijelző fényereje nem változik."); },
   webCtl(){ S.webCtl = !S.webCtl; render(); },

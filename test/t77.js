@@ -7,7 +7,8 @@ await p.addInitScript(()=>{ window.__bright = []; window.__screenPlug = { setBri
   window.__calls = []; window.__granted = false;
   window.__callPlug = {
     addListener(ev, fn){ window.__fire = fn; },
-    status: async () => ({ sim: true, granted: window.__granted, canAnswer: window.__granted, state: 'idle' }),
+    status: async () => ({ sim: true, granted: window.__granted, canAnswer: window.__granted, state: 'idle', front: !!window.__front }),
+    openFrontSettings: async () => { window.__calls.push('front'); window.__front = true; },
     enable: async () => { window.__calls.push('enable'); window.__granted = true; return { sim: true, granted: true, canAnswer: true, state: 'idle' }; },
     answer: async () => { window.__calls.push('answer'); }, reject: async () => { window.__calls.push('reject'); },
     showCallScreen: async () => { window.__calls.push('screen'); } }; });
@@ -44,4 +45,7 @@ await p.evaluate(()=>window.__fire({state:'idle'})); await p.waitForTimeout(200)
 ok(!(await p.$('#callLayer')) && await p.evaluate(()=>S.tab === 'home'), 'elutasítás után nincs ablak, visszaáll a Főoldal');
 await p.evaluate(()=>A.nav({tab:'more'})); await p.waitForTimeout(300);
 ok(/Hívásjelzés az app felett/.test(await p.textContent('body')), 'Több menüben ott a Hívásjelzés');
+ok(/Rendelő app hívás közben.*KI/.test(await p.textContent('body')), 'Több menüben ott a „Rendelő app hívás közben” (KI)');
+await p.click('[data-act=callFront]'); await p.waitForTimeout(200);
+ok(await p.evaluate(()=>window.__calls.includes('front')), 'megnyitja a „Megjelenítés más alkalmazások felett” beállítást');
 console.log(fail ? `\n${fail} HIBA` : '\nMINDEN OK'); await b.close(); process.exit(fail ? 1 : 0); })();
