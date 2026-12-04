@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         // saját natív bővítmény: konyhai bonnyomtató (a super.onCreate előtt kell regisztrálni)
         registerPlugin(BonPrinterPlugin.class);
         registerPlugin(ScreenPlugin.class); // kijelző elsötétítése tétlenségkor
+        registerPlugin(CallPlugin.class);   // bejövő hívás jelzése az app felett
         super.onCreate(savedInstanceState);
     }
 }
