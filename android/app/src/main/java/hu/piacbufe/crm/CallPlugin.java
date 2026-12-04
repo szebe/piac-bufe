@@ -2,6 +2,10 @@ package hu.piacbufe.crm;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -40,6 +44,7 @@ import com.getcapacitor.annotation.PermissionCallback;
 public class CallPlugin extends Plugin {
     private Object listener; // TelephonyCallback (Android 12+) vagy PhoneStateListener
     private String last = "idle";
+    private long answeredAt = 0; // az appból fogadott hívás ideje – utána az app maradjon elöl (rendelésfelvétel)
 
     @Override
     public void load() { startListening(); }
@@ -75,6 +80,12 @@ public class CallPlugin extends Plugin {
                 } catch (Exception ignored) {}
             });
         }
+        if ("offhook".equals(s) && System.currentTimeMillis() - answeredAt < 5000) {
+            Handler h = new Handler(Looper.getMainLooper());
+            h.postDelayed(this::bringToFront, 600);
+            h.postDelayed(this::bringToFront, 1500);
+        }
+        if ("idle".equals(s)) answeredAt = 0;
         JSObject o = new JSObject();
         o.put("state", s);
         notifyListeners("callState", o, true);
@@ -97,6 +108,21 @@ public class CallPlugin extends Plugin {
                 tm.listen(l, PhoneStateListener.LISTEN_CALL_STATE);
                 listener = l;
             }
+        } catch (Exception ignored) {}
+    }
+
+    /** Ha a telefon-app a fogadás után előrehozná a saját hívásképernyőjét, visszahozzuk a büfé appot (rendelésfelvétel hívás közben). */
+    private void bringToFront() {
+        final Activity a = getActivity();
+        if (a == null || a.hasWindowFocus()) return;
+        try {
+            ActivityManager am = (ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null) am.moveTaskToFront(a.getTaskId(), 0);
+        } catch (Exception ignored) {}
+        try {
+            Intent i = new Intent(a, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK);
+            a.startActivity(i);
         } catch (Exception ignored) {}
     }
 
@@ -137,6 +163,7 @@ public class CallPlugin extends Plugin {
         try {
             if (!canAnswer()) { call.reject("Nincs engedély a hívás fogadására."); return; }
             TelecomManager t = (TelecomManager) getContext().getSystemService(Context.TELECOM_SERVICE);
+            answeredAt = System.currentTimeMillis();
             t.acceptRingingCall();
             call.resolve();
         } catch (Exception e) { call.reject("Nem sikerült fogadni: " + e.getMessage()); }
@@ -153,7 +180,7 @@ public class CallPlugin extends Plugin {
         } catch (Exception e) { call.reject("Nem sikerült elutasítani: " + e.getMessage()); }
     }
 
-    /** A rendszer saját hívásképernyője (hangszóró, bontás stb.). */
+    /** A rendszer saját hívásképernyője – csak külön gombra (hangszóró, bontás stb.). */
     @SuppressWarnings("MissingPermission")
     @PluginMethod
     public void showCallScreen(PluginCall call) {
