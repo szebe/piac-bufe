@@ -357,6 +357,13 @@ body.wide #app{max-width:1400px}
 .wbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
 .pultgrid{display:grid;gap:12px;align-items:start}
 .tmrbox{display:flex;flex-direction:column;gap:10px}
+.tmrin{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.tmrin .btn.sm{min-height:40px;min-width:46px;padding:0 10px}
+.tmrinclk{font:800 1.5rem/1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent);min-width:3.2ch}
+.tmrinbar{width:60px;height:6px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.tmrinbar span{display:block;height:100%;background:var(--accent);transition:width .25s linear}
+.tmrin.ring{border:3px solid var(--danger);animation:tmrPulse 1s ease-in-out infinite}
+.tmrin.ring .tmrinclk{color:var(--danger)}
 .tmrbtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .tmrbtns .btn{min-height:56px;padding:0 4px;font-size:1rem}
 .tmrclock{font:800 2.2rem/1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent)}
@@ -365,7 +372,7 @@ body.wide #app{max-width:1400px}
 .tmrbox.ring{border:3px solid var(--danger);animation:tmrPulse 1s ease-in-out infinite}
 .tmrbox.ring .tmrclock{color:var(--danger)}
 @keyframes tmrPulse{50%{background:#FBE3DE}}
-@media (prefers-reduced-motion:reduce){.tmrbox.ring{animation:none}}
+@media (prefers-reduced-motion:reduce){.tmrbox.ring,.tmrin.ring{animation:none}}
 @media (min-width:900px){ body.wide .pultgrid{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr)} body.wide .pcart{position:sticky;top:10px} }
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
 .pitem{display:flex;flex-direction:column;align-items:flex-start;gap:0;text-align:left;min-height:54px;padding:7px 10px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);line-height:1.2}
@@ -1248,7 +1255,7 @@ function webView(){ const ro = isReadonly(), W = S.web||[], pub = S.pub||{}, so 
       <button class="btn ghost" data-act="preOpen">Előrendelések</button>
       ${ro ? "" : `<button class="btn ghost" data-act="loyOpen">★ Pecsét</button>
       <button class="btn ${S.webCtl ? "pri" : "ghost"}" data-act="webCtl" aria-expanded="${!!S.webCtl}">Online: ${stTxt}${!pub.live || pub.test ? ` <span class="srctag pult" style="margin-left:4px">teszt</span>` : ""}${soN ? ` · ${soN} elfogyott` : ""} ${S.webCtl ? "▴" : "▾"}</button>`}
-      <span class="grow"></span>${isAdmin() ? '<span class="badge">admin</span>' : ro ? '<span class="badge">olvasó</span>' : ""}${me ? `<button class="who" data-act="switchMe" aria-label="Felhasználó váltása">${esc(me.name)} ▾</button>` : ""}</div>
+      <span class="grow"></span>${ro ? "" : tmrInline()}${isAdmin() ? '<span class="badge">admin</span>' : ro ? '<span class="badge">olvasó</span>' : ""}${me ? `<button class="who" data-act="switchMe" aria-label="Felhasználó váltása">${esc(me.name)} ▾</button>` : ""}</div>
     ${ro || !S.webCtl ? "" : `<section class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="wbtop"><b class="grow">Online rendelés: ${pub.paused ? '<span style="color:var(--danger)">szünetel</span>' : '<span style="color:var(--accent)">fogadjuk</span>'}</b><button class="btn sm ${pub.paused?"pri":"ghost"}" data-act="webPause">${pub.paused ? "Újraindítom" : "Szüneteltetem"}</button><button class="btn sm ${pub.test?"warn":"ghost"}" data-act="webTest" aria-pressed="${!!pub.test}">Tesztüzem: ${pub.test ? "BE" : "ki"}</button><button class="btn sm ${pub.live?"pri":"warn"}" data-act="webLive" aria-pressed="${!!pub.live}">${pub.live ? "Élesben fut ✓" : "Még teszt – élesítés"}</button><a class="btn sm ghost" href="https://piacbufe83.hu/" target="_blank" rel="noopener">Rendelőoldal ↗</a></div>
       <div class="wbtop"><span class="small muted" style="font-weight:700">Elérhető most (koppints, ha elfogyott):</span>${WEB_ITEMS.map(([k,n]) => `<button class="wbchip ${so[k]?"off":""}" aria-pressed="${!!so[k]}" data-act="webSold" data-k="${k}">${so[k]?"Elfogyott: ":""}${esc(n)}</button>`).join("")}</div></section>`}
@@ -1486,6 +1493,7 @@ const tmrRun = () => tmr.end > Date.now() && !tmr.ring;
 const tmrLeft = () => Math.max(0, Math.ceil((tmr.end - Date.now()) / 1000));
 const tmrFmt = s => Math.floor(s / 60) + ":" + pad(s % 60);
 const tmrPct = () => tmr.total ? Math.max(0, Math.min(100, 100 * (tmr.end - Date.now()) / (tmr.total * 1000))) : 0;
+const tmrShown = () => S.tab === "home" || (S.tab === "order" && !S.sub);
 function tmrSection(){ const run = tmrRun();
   const presets = (pri) => `<div class="tmrbtns">${[[60,"1 perc"],[90,"1,5 perc"],[120,"2 perc"]].map(([s, l]) => `<button class="btn ${pri ? "pri" : "ghost"}" data-act="tmrSet" data-s="${s}">${l}</button>`).join("")}<button class="btn ${pri ? "ghost" : "pri"}" data-act="tmrAdd" aria-label="Plusz egy perc">+1 perc</button></div>`;
   if(tmr.ring) return `<section class="card tmrbox ring" aria-label="Időzítő" role="alert"><div class="row"><b class="grow">⏱ Időzítő</b><span class="tmrclock">Lejárt!</span></div>${presets(true)}</section>`;
@@ -1494,6 +1502,11 @@ function tmrSection(){ const run = tmrRun();
     ${run ? `<div class="tmrbar" aria-hidden="true"><span id="tmrBar" style="width:${tmrPct()}%"></span></div>` : ""}
     ${presets(!run)}
     ${run ? `<button class="btn sm ghost" style="align-self:flex-end" data-act="tmrStop">Leállítás</button>` : ""}</section>`; }
+// ugyanez az időzítő kompaktan a Rendelés fül felső sávjába (ugyanaz az állapot, mint a Főoldalon)
+function tmrInline(){ const run = tmrRun();
+  const btns = (pri) => [[60,"1"],[90,"1,5"],[120,"2"]].map(([s, l]) => `<button class="btn sm ${pri ? "pri" : "ghost"}" data-act="tmrSet" data-s="${s}" aria-label="${l} perc">${l}′</button>`).join("") + `<button class="btn sm ${pri ? "ghost" : "pri"}" data-act="tmrAdd" aria-label="Plusz egy perc">+1′</button>`;
+  if(tmr.ring) return `<div class="tmrin ring" role="alert" aria-label="Időzítő"><span class="tmrinclk">Lejárt!</span>${btns(true)}</div>`;
+  return `<div class="tmrin ${run ? "run" : ""}" aria-label="Időzítő"><span aria-hidden="true">⏱</span>${run ? `<span class="tmrinclk" id="tmrClock">${tmrFmt(tmrLeft())}</span><span class="tmrinbar" aria-hidden="true"><span id="tmrBar" style="width:${tmrPct()}%"></span></span>` : ""}${btns(!run)}${run ? `<button class="btn sm ghost" data-act="tmrStop" aria-label="Időzítő leállítása">✕</button>` : ""}</div>`; }
 async function tmrNotif(){ const ln = LN(); if(!ln) return;
   try{ await ln.cancel({notifications: [{id: TMR_NID}]}); }catch(e){}
   if(!tmrRun()) return;
@@ -1507,9 +1520,9 @@ setInterval(() => {
   const vis = document.visibilityState !== "hidden";
   // ha az app előtérben van, az app szól (pontosan egyszer), ezért a telefonos értesítést lemondjuk – így nem szól kétszer
   if(!tmr.ring && !tmr.nOff && vis && tmr.end - Date.now() < 1500){ tmr.nOff = true; const ln = LN(); if(ln) ln.cancel({notifications: [{id: TMR_NID}]}).catch(()=>{}); }
-  if(!tmr.ring && Date.now() >= tmr.end){ tmr.ring = true; tmr.ringAt = Date.now(); if(tmr.nOff || !LN()) tmrPlay(); if(S.tab === "home") render(); }
+  if(!tmr.ring && Date.now() >= tmr.end){ tmr.ring = true; tmr.ringAt = Date.now(); if(tmr.nOff || !LN()) tmrPlay(); if(tmrShown()) render(); }
   // a „Lejárt!” addig látszik, amíg a hang szól (~1,9 mp)
-  if(tmr.ring){ if(Date.now() - tmr.ringAt > (tmrBuf ? tmrBuf.duration*1000 + 150 : 2100)){ tmr.ring = false; tmr.end = 0; tmr.total = 0; tmrSave(); if(S.tab === "home") render(); } return; }
+  if(tmr.ring){ if(Date.now() - tmr.ringAt > (tmrBuf ? tmrBuf.duration*1000 + 150 : 2100)){ tmr.ring = false; tmr.end = 0; tmr.total = 0; tmrSave(); if(tmrShown()) render(); } return; }
   const c = document.getElementById("tmrClock"), b = document.getElementById("tmrBar");
   if(c) c.textContent = tmrFmt(tmrLeft()); if(b) b.style.width = tmrPct() + "%";
 }, 250);
