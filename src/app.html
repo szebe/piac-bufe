@@ -370,6 +370,9 @@ body.wide #app{max-width:1400px}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
 .pitem{display:flex;flex-direction:column;align-items:flex-start;gap:0;text-align:left;min-height:54px;padding:7px 10px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);line-height:1.2}
 .pitem.on{border:2px solid var(--accent);background:var(--accent-soft)}
+/* pult: Helyben / Elvitel kiválasztva ugyanúgy, mint a kiválasztott étel (halványzöld, sötétzöld keret) */
+.seg.peat button{border:2px solid transparent}
+.seg.peat button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--fg);box-shadow:none}
 .pico{display:flex;align-items:center;gap:8px}.pico > span{display:flex;flex-direction:column;min-width:0}.pico .small{white-space:nowrap}.pic{width:40px;height:28px;flex:0 0 auto}
 .pitem.c-sajt{background:#FFF3C2;border-color:#E8C653;color:#4A3B00}
 .pitem.c-gomba{background:#ECEBE7;border-color:#BCB8AF;color:#33312C}
@@ -726,7 +729,7 @@ function pultView(){ const Q = pultS(), so = (S.pub || {}).soldOut || {};
   const cart = `<section class="card pcart" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Pultos rendelés</h3>
     ${Q.cart.length ? `<div>${Q.cart.map((r, i) => `<div class="li" style="align-items:flex-start"><span class="grow"><b>${r.qty}× ${esc(r.name)}</b>${r.opts.length ? `<br><span class="small muted">${esc(r.opts.join(", "))}</span>` : ""}</span><span style="white-space:nowrap">${ft(r.unit * r.qty)}</span><button class="btn sm ghost" data-act="pultDel" data-i="${i}" aria-label="${esc(r.name)} törlése">✕</button></div>`).join("")}</div>` : `<div class="empty">Koppints egy ételre vagy italra.</div>`}
     <div id="pultEatBox" class="${Q.eatErr ? "pneed" : ""}" style="display:flex;flex-direction:column;gap:6px"><span class="label">${Q.eatErr ? "Válaszd ki a folytatáshoz:" : "Helyben vagy elvitel? (kötelező)"}</span>
-    <div class="seg">${[["helyben","Helyben"],["elvitel","Elvitel"]].map(([k, l]) => `<button class="${Q.eat === k ? "on" : ""} ${Q.eatErr ? "pflash" : ""}" data-act="pultEat" data-k="${k}" aria-pressed="${Q.eat === k}">${l}</button>`).join("")}</div></div>
+    <div class="seg peat">${[["helyben","Helyben"],["elvitel","Elvitel"]].map(([k, l]) => `<button class="${Q.eat === k ? "on" : ""} ${Q.eatErr ? "pflash" : ""}" data-act="pultEat" data-k="${k}" aria-pressed="${Q.eat === k}">${l}</button>`).join("")}</div></div>
     <label class="field"><span>Név vagy jel (nem kötelező)</span><input id="pultName" maxlength="40" autocomplete="off" placeholder="pl. Kati, piros sapka" data-f="pult.name" value="${esc(Q.name || "")}"></label>
     ${pultLoyRow()}
     <div>Összesen: <b>${ft(tot)}</b> · ${qn} tétel</div>
