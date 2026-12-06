@@ -1401,8 +1401,10 @@ function bakeFixCard(){
 // Főoldal pékáru kártya: „Ma érkezett (mára rendelt)” és „Holnapra rendelve” – mindkettő utólag is módosítható.
 // (Korábban ha a mai érkezés nem volt beírva – mert előző nap kimaradt a rendelés –, a kártya el sem jelent meg,
 //  így a holnapi rendelést sem kérte, és a lánc napokig elakadt.)
-function bakeryBox(){
-  if(isClosed(today()) || isReadonly()) return "";
+// Pékáru: „Ma érkezett (mára rendelt)” és „Holnapra rendelve” sorok Beírás/Módosítás gombbal.
+// Főoldal: csak a még ki nem töltött sor(ok) látszanak; kitöltés után eltűnnek. Módosítás: Több → Pékáru (ott mindkét sor).
+// (Korábbi hiba: ha a mai érkezés nem volt beírva, a Főoldal pékárus része el sem jelent meg, így a holnapi rendelést sem kérte.)
+function bakeRows(onlyMissing){
   const d = bakeDoc(today()), ed = S.f.bkHome, done = !!(d && d.remaining);
   let nx = addDays(new Date(), 1); for(let i=0; i<7 && isClosed(ymd(nx)); i++) nx = addDays(nx, 1);
   const when = ymd(nx) === ymd(addDays(new Date(), 1)) ? "Holnapra" : DAYS[nx.getDay()].replace(/^./, x=>x.toUpperCase()) + "re";
@@ -1412,14 +1414,19 @@ function bakeryBox(){
     ${kind === "arr" ? `<div class="small muted">A módosítás naplózva lesz, és a büfé pékáru-készlete is ehhez igazodik.</div>` : ""}</div>`;
   const row = (kind, label, val, ok, can, note) => `<div class="bkhrow ${ok ? "" : "todo"}"><span class="grow"><span class="label">${label}</span><br>${ok ? `<span class="small">${val}</span>` : `<b class="small" style="color:var(--danger)">még nincs beírva</b>`}${note ? `<br><span class="small muted">${note}</span>` : ""}</span>
     ${ed === kind || !can ? "" : `<button class="btn sm ${ok ? "ghost" : "pri"}" data-act="bakeHomeEdit" data-k="${kind}">${ok ? "Módosítás" : "Beírás"}</button>`}</div>${ed === kind ? editor(kind) : ""}`;
-  let out = `<section class="card bakehome ${ordOk ? "" : "todo"}"><h3 style="margin:0 0 4px">Pékáru rendelés</h3>
-    ${row("arr", "Ma érkezett (mára rendelt)", arrOk ? bakeLine({kifli:bArr(d,"kifli"), zsemle:bArr(d,"zsemle"), kenyer:bArr(d,"kenyer")}) + (d.arrivedAuto && !(d.edits||[]).length ? " · a tegnapi rendelés alapján" : (d.edits||[]).length ? " · módosítva" : "") : "", arrOk, canArr,
-        done && !isAdmin() ? "A nap végi leltár után csak admin módosíthatja (Több → Pékáru)." : "")}
-    ${row("ord", `${when} rendelve`, ordOk ? bakeLine(d.ordered) + ((d.orderEdits||[]).length ? " · módosítva" : "") : "", ordOk, true, "")}
-  </section>`;
-  if(!done){
-    out += `<section class="shiftbar bakebar"><span class="label">Pékáru a büfében</span><span class="small">${bakeLine(bakeStock(today()))}</span></section>`;
-  }
+  // a Főoldalon a most szerkesztett sor mentésig látszik
+  const show = k => !onlyMissing || ed === k || !(k === "arr" ? arrOk : ordOk);
+  let h = "";
+  if(show("arr")) h += row("arr", "Ma érkezett (mára rendelt)", arrOk ? bakeLine({kifli:bArr(d,"kifli"), zsemle:bArr(d,"zsemle"), kenyer:bArr(d,"kenyer")}) + (d.arrivedAuto && !(d.edits||[]).length ? " · a tegnapi rendelés alapján" : (d.edits||[]).length ? " · módosítva" : "") : "", arrOk, canArr,
+        done && !isAdmin() ? "A nap végi leltár után csak admin módosíthatja." : "");
+  if(show("ord")) h += row("ord", `${when} rendelve`, ordOk ? bakeLine(d.ordered) + ((d.orderEdits||[]).length ? " · módosítva" : "") : "", ordOk, true, "");
+  return h;
+}
+function bakeryBox(){
+  if(isClosed(today()) || isReadonly()) return "";
+  const d = bakeDoc(today()), rows = bakeRows(true);
+  let out = rows ? `<section class="card bakehome todo"><h3 style="margin:0 0 4px">Pékáru rendelés</h3>${rows}<div class="small muted">Kitöltés után innen eltűnik; módosítani a Több → Pékáru oldalon lehet.</div></section>` : "";
+  if(!(d && d.remaining)) out += `<section class="shiftbar bakebar"><span class="label">Pékáru a büfében</span><span class="small">${bakeLine(bakeStock(today()))}</span></section>`;
   return out;
 }
 /* ---------- kijelző elsötétítése tétlenségkor (csak androidos app, eszközönként) ---------- */
@@ -2097,6 +2104,7 @@ function bakeryView(){
   const cell = (r,k) => `${bArr(r,k)}${r.sold?` / <b>${r.sold[k]||0}</b>`:""}`;
   const td = bakeDoc(today());
   return header("Pékáru") + `<div class="stack">${back}
+  ${!isClosed(today()) && !isReadonly() ? `<section class="card bakehome"><h3 style="margin:0 0 4px">Mai pékáru</h3>${bakeRows(false)}</section>` : ""}
   ${(!td || !td.remaining) && !isClosed(today()) && (hasArrived(td) || Object.keys(openingFor(today())).length) ? `<button class="btn" data-act="bakeCloseOpen">Nap végi zárás most</button>`:""}
   <section class="card"><h3>Elmúlt ${last10.length} nap eladása</h3>${last10.length?`<div class="bkgrid">${BAKERY.map(([k,l])=>{ const b = best(k); return `<div><div class="label">${l}</div><div class="time">${avg(k)}</div><div class="small muted">átlag/nap</div>${b?`<div class="small">csúcs: ${b.sold[k]||0} (${fmtDay(b.date).split(",")[0]})</div>`:""}</div>`; }).join("")}</div>`:`<div class="empty">Az első nap végi zárás után itt jelenik meg a statisztika.</div>`}</section>
   <section class="card"><h3>Napi adatok</h3><div class="small muted">érkezett / <b>fogyott</b></div>${rows.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Nap</th>${BAKERY.map(([,l])=>`<th class="r">${l}</th>`).join("")}<th class="r">Fagyasztóba</th><th class="r">Holnapra rend.</th><th></th></tr></thead><tbody>

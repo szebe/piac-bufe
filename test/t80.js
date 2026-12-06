@@ -17,18 +17,24 @@ await p.click('[data-act=bakeHomeEdit][data-k=ord]'); await p.waitForTimeout(150
 await p.selectOption('#bh_kifli','20'); await p.selectOption('#bh_zsemle','15'); await p.selectOption('#bh_kenyer','3');
 await p.click('[data-act=bakeHomeSave]'); await p.waitForTimeout(300);
 ok(await p.evaluate(()=>JSON.stringify(bakeDoc(today()).ordered)) === '{"kifli":20,"zsemle":15,"kenyer":3}', 'holnapi rendelés mentve');
-// módosítás
+ok(!/rendelve/.test(await card()) && /Ma érkezett/.test(await card()), 'kitöltés után a Főoldalról eltűnik a holnapi sor, a még üres mai sor marad');
+// módosítás: Több → Pékáru
+await p.evaluate(()=>{ S.tab='more'; S.sub='bakery'; render(); }); await p.waitForTimeout(200);
+ok(/Mai pékáru[\s\S]*Ma érkezett[\s\S]*rendelve/.test(await p.textContent('.bakehome')), 'Több → Pékáru: mindkét sor látszik');
 await p.click('[data-act=bakeHomeEdit][data-k=ord]'); await p.waitForTimeout(150);
 ok(await p.inputValue('#bh_kifli') === '20', 'módosításnál az eddigi mennyiség van előtöltve');
 await p.selectOption('#bh_kifli','25'); await p.click('[data-act=bakeHomeSave]'); await p.waitForTimeout(300);
 const d = await p.evaluate(()=>bakeDoc(today()));
 ok(d.ordered.kifli === 25 && d.orderEdits.length === 1 && d.orderEdits[0].before.kifli === 20, 'holnapi rendelés módosítva, naplózva');
-ok(/módosítva/.test(await card()), 'kártyán: módosítva');
-// mai érkezés beírása utólag
+ok(/módosítva/.test(await p.textContent('.bakehome')), 'Több → Pékáru: módosítva jelölés');
+await p.evaluate(()=>{ S.tab='home'; S.sub=null; render(); }); await p.waitForTimeout(200);
+// mai érkezés beírása utólag (Főoldal)
 await p.click('[data-act=bakeHomeEdit][data-k=arr]'); await p.waitForTimeout(150);
 await p.selectOption('#bh_kifli','12'); await p.selectOption('#bh_zsemle','8'); await p.selectOption('#bh_kenyer','1');
 await p.click('[data-act=bakeHomeSave]'); await p.waitForTimeout(300);
 ok(await p.evaluate(()=>bArr(bakeDoc(today()),'kifli') === 12 && buffetCount('kifli') >= 12), 'mai érkezés mentve, bekerült a készletbe');
+ok(!(await p.$('.bakehome')), 'mindkettő kitöltve: a Főoldalon nincs pékáru rendelés kártya');
+await p.evaluate(()=>{ S.tab='more'; S.sub='bakery'; render(); }); await p.waitForTimeout(200);
 // mégse
 await p.click('[data-act=bakeHomeEdit][data-k=arr]'); await p.selectOption('#bh_kifli','40'); await p.click('[data-act=bakeHomeCancel]'); await p.waitForTimeout(150);
 ok(await p.evaluate(()=>bArr(bakeDoc(today()),'kifli')) === 12, 'Mégse: nem változik');
