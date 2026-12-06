@@ -188,6 +188,10 @@ body.incall.wide .pcart{top:58px}
 .alarm .box.calm{animation:none;border-color:var(--accent);max-height:calc(100vh - 32px);overflow:auto}
 .congrats{font-size:1.05rem}
 .bakebar{cursor:default}
+.bakehome{display:flex;flex-direction:column;gap:8px}
+.bakehome.todo{border:2px solid var(--danger)}
+.bkhrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.bkhed{display:flex;flex-direction:column;gap:8px;padding:4px 0 6px}
 .shiftbar.sb-today{border:2px solid var(--accent);border-left-width:6px}
 .shiftbar.sb-today .label{color:var(--accent)}
 .shiftbar.sb-today .schip{background:var(--accent);color:var(--accent-fg)}
@@ -511,7 +515,7 @@ const ENDS = ["11:00","11:30","12:00","12:30"];
 const S = {
   ready:false, dbOk:null, isOwner:false,
   cfg:{staff:[], fridges:[], openDays:[], closedDays:[], adminPin:""},
-  calMonth:null, bakeryOpen:false, bk:{}, bo:{}, bakeOrdOpen:false, close:null, sortMode: (m => m==="custom" ? "recent" : m)(ls.get("bufe.sort") || "abc"),
+  calMonth:null, bakeryOpen:false, bk:{}, bo:{}, bh:{}, bakeOrdOpen:false, close:null, sortMode: (m => m==="custom" ? "recent" : m)(ls.get("bufe.sort") || "abc"),
   items:[], moves:[], orders:[], web:[], pub:{}, phones:{}, loy:null, shifts:{}, cash:[], temps:[], msgs:[], reqs:[], freezer:{}, bakery:[], wasteLog:[],
   me: "", authEmail: "", authMe: "", needVerify: false, noAccess: false, lgMode: "in", adminUnlocked: ls.get("bufe.admin") === "1", unlockedId: "", pinFor: null, cashPop: null,
   tab: "home", sub: null, f:{}, weekOff:0, invTab:"stock", openItem:null, editItem:null,
@@ -1389,28 +1393,27 @@ function bakeFixCard(){
       <div class="row"><button class="btn pri grow" data-act="bakeEditSave" data-date="${today()}">Mentés</button><button class="btn grow" data-act="bakeEditCancel">Mégse</button></div>
       <div class="small muted">A módosítás naplózva lesz (ki, mikor, mi volt előtte), és a készlet is ehhez igazodik.</div>` : ""}</section>`;
 }
+// Főoldal pékáru kártya: „Ma érkezett (mára rendelt)” és „Holnapra rendelve” – mindkettő utólag is módosítható.
+// (Korábban ha a mai érkezés nem volt beírva – mert előző nap kimaradt a rendelés –, a kártya el sem jelent meg,
+//  így a holnapi rendelést sem kérte, és a lánc napokig elakadt.)
 function bakeryBox(){
   if(isClosed(today()) || isReadonly()) return "";
-  const d = bakeDoc(today());
-  const y = bakeDoc(ymd(addDays(new Date(),-1))), ord = y && y.ordered;
-  const noneComing = !!ord && BAKERY.every(([k]) => !num(ord[k]||0));
-  if(!hasArrived(d) && !noneComing){
-    return ""; // az érkezést az előző napi rendelésből automatikusan beírja (autoArrive); eltérés: Készlet → Leltár
-    return `<section class="bake todo"><button data-act="bakeToggle" aria-expanded="${S.bakeryOpen}"><span class="grow">Ma érkezett pékáru: még nincs beírva</span><span>${S.bakeryOpen?"▴":"▾"}</span></button>
-    ${S.bakeryOpen?`<div class="body">${ord?`<div class="small">Tegnap rendelve: ${bakeLine(ord)}</div>`:""}${bakeSelects("bk", S.bk, 300)}<div class="small">Ha mindhármat kiválasztottad, automatikusan ment, és a pékáru bekerül a büfé készletébe.</div></div>`:""}</section>`;
-  }
-  let out = "";
-  if(!(d && d.ordered)){
-    out += `<section class="bake todo"><button data-act="bakeOrdToggle" aria-expanded="${!!S.bakeOrdOpen}"><span class="grow">Holnapra rendelt pékáru: még nincs beírva</span><span>${S.bakeOrdOpen?"▴":"▾"}</span></button>
-    ${S.bakeOrdOpen?`<div class="body">${bakeSelects("bo", S.bo, 300)}<div class="small">Ha mindhármat kiválasztottad, automatikusan ment.</div></div>`:""}</section>`;
-  }
-  if(d && d.remaining && d.ordered){
-    let nx = addDays(new Date(), 1); for(let i=0; i<7 && isClosed(ymd(nx)); i++) nx = addDays(nx, 1);
-    const when = ymd(nx) === ymd(addDays(new Date(), 1)) ? "Holnap" : DAYS[nx.getDay()].replace(/^./, x=>x.toUpperCase());
-    out += `<section class="shiftbar bakebar"><span class="label">${when} érkezik</span><span class="small">${bakeLine(d.ordered)}</span></section>`;
-  }
-  if(!(d && d.remaining)){
-    out += `<section class="shiftbar bakebar"><span class="label">Pékáru a büfében</span><span class="small">${bakeLine(bakeStock(today()))}</span>${d && d.ordered?`<span class="small muted">· holnapra rendelve: ${BAKERY.map(([k])=>d.ordered[k]||0).join(" / ")}</span>`:""}</section>`;
+  const d = bakeDoc(today()), ed = S.f.bkHome, done = !!(d && d.remaining);
+  let nx = addDays(new Date(), 1); for(let i=0; i<7 && isClosed(ymd(nx)); i++) nx = addDays(nx, 1);
+  const when = ymd(nx) === ymd(addDays(new Date(), 1)) ? "Holnapra" : DAYS[nx.getDay()].replace(/^./, x=>x.toUpperCase()) + "re";
+  const arrOk = hasArrived(d), ordOk = !!(d && d.ordered), canArr = !done || isAdmin();
+  const editor = (kind) => `<div class="bkhed"><div class="grid3">${BAKERY.map(([k,l])=>`<label class="field"><span>${l}</span><select id="bh_${k}" data-f="bh.${k}">${countOptions(num(S.bh[k] ?? 0), 300)}</select></label>`).join("")}</div>
+    <div class="row"><button class="btn pri grow" data-act="bakeHomeSave" data-k="${kind}">Mentés</button><button class="btn grow" data-act="bakeHomeCancel">Mégse</button></div>
+    ${kind === "arr" ? `<div class="small muted">A módosítás naplózva lesz, és a büfé pékáru-készlete is ehhez igazodik.</div>` : ""}</div>`;
+  const row = (kind, label, val, ok, can, note) => `<div class="bkhrow ${ok ? "" : "todo"}"><span class="grow"><span class="label">${label}</span><br>${ok ? `<span class="small">${val}</span>` : `<b class="small" style="color:var(--danger)">még nincs beírva</b>`}${note ? `<br><span class="small muted">${note}</span>` : ""}</span>
+    ${ed === kind || !can ? "" : `<button class="btn sm ${ok ? "ghost" : "pri"}" data-act="bakeHomeEdit" data-k="${kind}">${ok ? "Módosítás" : "Beírás"}</button>`}</div>${ed === kind ? editor(kind) : ""}`;
+  let out = `<section class="card bakehome ${ordOk ? "" : "todo"}"><h3 style="margin:0 0 4px">Pékáru rendelés</h3>
+    ${row("arr", "Ma érkezett (mára rendelt)", arrOk ? bakeLine({kifli:bArr(d,"kifli"), zsemle:bArr(d,"zsemle"), kenyer:bArr(d,"kenyer")}) + (d.arrivedAuto && !(d.edits||[]).length ? " · a tegnapi rendelés alapján" : (d.edits||[]).length ? " · módosítva" : "") : "", arrOk, canArr,
+        done && !isAdmin() ? "A nap végi leltár után csak admin módosíthatja (Több → Pékáru)." : "")}
+    ${row("ord", `${when} rendelve`, ordOk ? bakeLine(d.ordered) + ((d.orderEdits||[]).length ? " · módosítva" : "") : "", ordOk, true, "")}
+  </section>`;
+  if(!done){
+    out += `<section class="shiftbar bakebar"><span class="label">Pékáru a büfében</span><span class="small">${bakeLine(bakeStock(today()))}</span></section>`;
   }
   return out;
 }
@@ -2518,6 +2521,24 @@ const A = {
     await bakeMerge(today(), {arrived, opening: openingFor(today()), arrivedBy:S.me, arrivedAt:Date.now(), by:S.me, at:Date.now()});
     toast("Érkezés mentve, bekerült a készletbe. Most add meg a holnapi rendelést."); },
   bakeOrdToggle(){ S.bakeOrdOpen = !S.bakeOrdOpen; render(); },
+  // Főoldal: mai érkezés / holnapi rendelés beírása vagy utólagos módosítása
+  bakeHomeEdit(d){ const b = bakeDoc(today()); S.f.bkHome = d.k;
+    S.bh = {}; BAKERY.forEach(([k])=> S.bh[k] = d.k === "arr" ? bArr(b,k) : num(((b && b.ordered) || prevOrdered(today()) || {})[k] || 0)); render(); },
+  bakeHomeCancel(){ S.f.bkHome = null; S.bh = {}; render(); },
+  async bakeHomeSave(d){ const old = bakeDoc(today()), val = {}; BAKERY.forEach(([k])=> val[k] = Math.round(num(S.bh[k] || 0)));
+    S.f.bkHome = null; S.bh = {};
+    if(d.k === "arr"){
+      if(old && old.remaining && !isAdmin()) return toast("A nap végi leltár után csak admin módosíthatja.");
+      const before = {}; BAKERY.forEach(([k])=>{ if(hasArrived(old) && bArr(old,k) !== val[k]) before[k] = bArr(old,k); });
+      const edits = [...((old && old.edits) || []), ...(Object.keys(before).length ? [{by:S.me, at:Date.now(), before}] : [])].slice(-20);
+      await bakeMerge(today(), {arrived: val, edits, ...(hasArrived(old) ? {} : {arrivedBy:S.me, arrivedAt:Date.now()}), ...(old && old.opening ? {} : {opening: openingFor(today())})});
+      toast("Mai érkezés mentve, a készlet is frissült.");
+    } else {
+      const prev = old && old.ordered, before = {}; if(prev) BAKERY.forEach(([k])=>{ if(num(prev[k]||0) !== val[k]) before[k] = num(prev[k]||0); });
+      const orderEdits = [...((old && old.orderEdits) || []), ...(Object.keys(before).length ? [{by:S.me, at:Date.now(), before}] : [])].slice(-20);
+      await bakeMerge(today(), {ordered: val, orderEdits, ...(prev ? {} : {orderedBy:S.me, orderedAt:Date.now()})});
+      toast(prev ? "Holnapi rendelés módosítva." : "Holnapi rendelés mentve.");
+    } },
   async bakeOrdSave(){ const ordered = {}; BAKERY.forEach(([k])=> ordered[k] = Math.round(num(S.bo[k]||0))); S.bo = {}; S.bakeOrdOpen = false;
     await bakeMerge(today(), {ordered, orderedBy:S.me, orderedAt:Date.now()}); toast("Holnapi rendelés mentve."); },
   bakeCloseOpen(){ S.close = {step:1, frz:{}, rem:{}, cnt:{}}; S.alarmFor = null; renderAlarm(); },
