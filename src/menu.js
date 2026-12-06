@@ -11,17 +11,19 @@ const MENU = [
   {id:"pv",cat:"Hamburger, hot dog, virsli",name:"Pár virsli",sub:"kenyérrel, mustárral",price:1400,kind:"hotdog",extras:[{k:"pvirsli",n:"Plusz 1 virsli",p:650}],hot:1},
   {id:"kv",cat:"Kávé",name:"Kávé",nameVar:"",sub:"fekete, tejes, cappuccino, forró csoki",kind:"cup",varTitle:"Milyet kérsz?",grid:2,vars:[{k:"f",n:"Kávé",p:350},{k:"tej",n:"Kávé tejjel",p:400},{k:"tsz",n:"Kávé tejszínnel",p:400},{k:"hab",n:"Kávé habbal",p:400},{k:"cap",n:"Cappuccino",p:400},{k:"fcs",n:"Forró csoki",p:400}]},
   {id:"tea",cat:"Tea, üdítő, víz",name:"Tea",sub:"2 dl · 3 dl · 0,5 l · 1 l · 1,5 l",kind:"cup",varTitle:"Kiszerelés",vars:[{k:"2dl",n:"2 dl",p:150},{k:"3dl",n:"3 dl",p:200},{k:"05",n:"0,5 l",p:300},{k:"1",n:"1 l",p:600},{k:"15",n:"1,5 l",p:900}]},
-  {id:"ud",cat:"Tea, üdítő, víz",name:"Üdítő 0,5 l",nameVar:" 0,5 l",sub:"600 Ft + 50 Ft palack",kind:"bottle",varTitle:"Melyiket kéred?",grid:1,keep:1,vars:[{k:"cc",n:"Coca-Cola",p:650},{k:"ccz",n:"Coca-Cola Zero",p:650},{k:"fa",n:"Fanta",p:650}],note:"600 Ft + 50 Ft palack"},
+  {id:"ud",cat:"Tea, üdítő, víz",name:"Üdítő",sub:"2 dl · 3 dl · 0,5 l palack",kind:"bottle",varTitle:"Méret",vars:[{k:"2dl",n:"2 dl",p:300},{k:"3dl",n:"3 dl",p:450},{k:"05",n:"0,5 l palack",p:650}],flavTitle:"Fajta",flav:[{k:"cc",n:"Coca-Cola"},{k:"ccz",n:"Coca-Cola Zero"},{k:"fa",n:"Fanta"}],note:"0,5 l palack: 600 Ft + 50 Ft palack"},
   {id:"av",cat:"Tea, üdítő, víz",name:"Ásványvíz 0,5 l",sub:"300 Ft + 50 Ft palack",kind:"bottle",varTitle:"Melyiket kéred?",grid:2,vars:[{k:"sz",n:"Szénsavas",p:350},{k:"sm",n:"Szénsavmentes",p:350}],note:"300 Ft + 50 Ft palack"}
 ];
 const HOT = ["Nem csípős","csípős","közepesen csípős","nagyon csípős"];          // így kerül a rendelésbe / bonra
 const HOT_SHORT = ["Nem csípős","Kicsit","Közepesen","Nagyon"];                  // gombfelirat
 const SAUCES = ["Ketchup","Mustár","Majonéz"], NO_SAUCE = "Szósz nélkül";
-function newSel(it){ return {v: it.vars ? it.vars[0].k : null, extras:{}, cheese:"none", sauces:{}, without:{}, note:"", hot:0}; }
+function newSel(it){ return {v: it.vars ? it.vars[0].k : null, f: it.flav ? it.flav[0].k : null, extras:{}, cheese:"none", sauces:{}, without:{}, note:"", hot:0}; }
 function unit(it, s){ let p = it.vars ? it.vars.find(x=>x.k===s.v).p : it.price;
   (it.extras||[]).forEach(e => { if(s.extras[e.k]) p += e.p; }); if(it.cheese) p += it.cheese.find(c=>c.k===s.cheese).p; return p; }
+// tétel neve: fajta + méret (üdítő: „Coca-Cola 3 dl”), vagy fajta + utótag (nameVar), különben a név
+function itemName(it, s){ if(it.flav){ const f = it.flav.find(x=>x.k===s.f) || it.flav[0], v = it.vars.find(x=>x.k===s.v); return f.n + " " + v.n; } return it.nameVar !== undefined ? it.vars.find(x=>x.k===s.v).n + it.nameVar : it.name; }
 function opts(it, s){ const o = [];
-  if(it.vars && it.nameVar === undefined){ const n = it.vars.find(x=>x.k===s.v).n; o.push(it.keep ? n : n.toLowerCase()); }
+  if(it.vars && it.nameVar === undefined && !it.flav){ const n = it.vars.find(x=>x.k===s.v).n; o.push(it.keep ? n : n.toLowerCase()); }
   if(it.sauce){ if(s.sauces[NO_SAUCE]) o.push("szósz nélkül"); else { const x = SAUCES.filter(k=>s.sauces[k]); if(x.length) o.push("szósz: " + x.join(" + ").toLowerCase()); } }
   if(it.cheese && s.cheese!=="none") o.push(it.cheese.find(c=>c.k===s.cheese).n.toLowerCase());
   (it.extras||[]).forEach(e => { if(s.extras[e.k]) o.push(e.n.toLowerCase()); });

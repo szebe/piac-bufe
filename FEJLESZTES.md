@@ -97,7 +97,8 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
   - Átvételkor 10 különböző köszönőüzenet jelenik meg.
 - **Italok:**
   - Ásványvíz: szénsavas / szénsavmentes, „300 Ft + 50 Ft palack”.
-  - Üdítő: „600 Ft + 50 Ft palack”.
+  - Üdítő (2026-12-06): **méret** (2 dl 300 / 3 dl 450 / 0,5 l palack 650 – „600 Ft + 50 Ft palack”) + **fajta** (Coca-Cola, Coca-Cola Zero, Fanta). Menüben `flav`/`flavTitle` (második, egyválasztós sor, `sel.f`); a tétel neve `itemName()`: „Fanta 3 dl”. Pulton és a vásárlói oldalon is két sor.
+  - Tea: 2 dl 150 · 3 dl 200 · 0,5 l 300 · 1 l 600 · 1,5 l 900.
 - **Pultos rendelés + konyhai bon (`konyhai-bon` ág):**
   - Nyomtató: **Equip 351004**, Wi-Fi, ESC/POS, 80 mm. Az app a tabletről nyers TCP-n küldi (alapból 9100-as port), ehhez kell a natív `BonPrinter` bővítmény → csak androidos appból nyomtat, böngészőből nem.
   - Beállítás: Több → Konyhai bonnyomtató. IP/port/ékezet közös (`config/main.printer`, csak admin); „Ez az eszköz nyomtat bont” eszközönként (`localStorage pb.prnOn`).

@@ -143,17 +143,18 @@ const MENU = [
   {id:"pv",cat:"Hamburger, hot dog, virsli",name:"Pár virsli",sub:"kenyérrel, mustárral",price:1400,kind:"hotdog",extras:[{k:"pvirsli",n:"Plusz 1 virsli",p:650}],hot:1},
   {id:"kv",cat:"Kávé",name:"Kávé",nameVar:"",sub:"fekete, tejes, cappuccino, forró csoki",kind:"cup",varTitle:"Milyet kérsz?",grid:2,vars:[{k:"f",n:"Kávé",p:350},{k:"tej",n:"Kávé tejjel",p:400},{k:"tsz",n:"Kávé tejszínnel",p:400},{k:"hab",n:"Kávé habbal",p:400},{k:"cap",n:"Cappuccino",p:400},{k:"fcs",n:"Forró csoki",p:400}]},
   {id:"tea",cat:"Tea, üdítő, víz",name:"Tea",sub:"2 dl · 3 dl · 0,5 l · 1 l · 1,5 l",kind:"cup",varTitle:"Kiszerelés",vars:[{k:"2dl",n:"2 dl",p:150},{k:"3dl",n:"3 dl",p:200},{k:"05",n:"0,5 l",p:300},{k:"1",n:"1 l",p:600},{k:"15",n:"1,5 l",p:900}]},
-  {id:"ud",cat:"Tea, üdítő, víz",name:"Üdítő 0,5 l",nameVar:" 0,5 l",sub:"600 Ft + 50 Ft palack",kind:"bottle",varTitle:"Melyiket kéred?",grid:1,keep:1,vars:[{k:"cc",n:"Coca-Cola",p:650},{k:"ccz",n:"Coca-Cola Zero",p:650},{k:"fa",n:"Fanta",p:650}],note:"600 Ft + 50 Ft palack"},
+  {id:"ud",cat:"Tea, üdítő, víz",name:"Üdítő",sub:"2 dl · 3 dl · 0,5 l palack",kind:"bottle",varTitle:"Méret",vars:[{k:"2dl",n:"2 dl",p:300},{k:"3dl",n:"3 dl",p:450},{k:"05",n:"0,5 l palack",p:650}],flavTitle:"Fajta",flav:[{k:"cc",n:"Coca-Cola"},{k:"ccz",n:"Coca-Cola Zero"},{k:"fa",n:"Fanta"}],note:"0,5 l palack: 600 Ft + 50 Ft palack"},
   {id:"av",cat:"Tea, üdítő, víz",name:"Ásványvíz 0,5 l",sub:"300 Ft + 50 Ft palack",kind:"bottle",varTitle:"Melyiket kéred?",grid:2,vars:[{k:"sz",n:"Szénsavas",p:350},{k:"sm",n:"Szénsavmentes",p:350}],note:"300 Ft + 50 Ft palack"}
 ];
 const HOT = ["Nem csípős","csípős","közepesen csípős","nagyon csípős"];          // így kerül a rendelésbe / bonra
 const HOT_SHORT = ["Nem csípős","Kicsit","Közepesen","Nagyon"];                  // gombfelirat
 const SAUCES = ["Ketchup","Mustár","Majonéz"], NO_SAUCE = "Szósz nélkül";
-function newSel(it){ return {v: it.vars ? it.vars[0].k : null, extras:{}, cheese:"none", sauces:{}, without:{}, note:"", hot:0}; }
+function newSel(it){ return {v: it.vars ? it.vars[0].k : null, f: it.flav ? it.flav[0].k : null, extras:{}, cheese:"none", sauces:{}, without:{}, note:"", hot:0}; }
 function unit(it, s){ let p = it.vars ? it.vars.find(x=>x.k===s.v).p : it.price;
   (it.extras||[]).forEach(e => { if(s.extras[e.k]) p += e.p; }); if(it.cheese) p += it.cheese.find(c=>c.k===s.cheese).p; return p; }
+function itemName(it, s){ if(it.flav){ const f = it.flav.find(x=>x.k===s.f) || it.flav[0], v = it.vars.find(x=>x.k===s.v); return f.n + " " + v.n; } return it.nameVar !== undefined ? it.vars.find(x=>x.k===s.v).n + it.nameVar : it.name; }
 function opts(it, s){ const o = [];
-  if(it.vars && it.nameVar === undefined){ const n = it.vars.find(x=>x.k===s.v).n; o.push(it.keep ? n : n.toLowerCase()); }
+  if(it.vars && it.nameVar === undefined && !it.flav){ const n = it.vars.find(x=>x.k===s.v).n; o.push(it.keep ? n : n.toLowerCase()); }
   if(it.sauce){ if(s.sauces[NO_SAUCE]) o.push("szósz nélkül"); else { const x = SAUCES.filter(k=>s.sauces[k]); if(x.length) o.push("szósz: " + x.join(" + ").toLowerCase()); } }
   if(it.cheese && s.cheese!=="none") o.push(it.cheese.find(c=>c.k===s.cheese).n.toLowerCase());
   (it.extras||[]).forEach(e => { if(s.extras[e.k]) o.push(e.n.toLowerCase()); });
@@ -276,6 +277,7 @@ function itemView(){
   return `<div class="bar"><button class="back" data-act="menu" aria-label="Vissza az étlaphoz">${BACK}</button><h1>${esc(it.name)}</h1>${barVars ? `<div class="barvars" role="group" aria-label="${esc(it.varTitle || "Fajta")}">${it.vars.map(v=>`<button class="pill ${s.v===v.k?"on":""}" aria-pressed="${s.v===v.k}" data-act="var" data-k="${v.k}"><b>${s.v===v.k?CHECK("currentColor"):""}${esc(v.n)}</b><span>${ft(v.p)}</span></button>`).join("")}</div>` : ""}</div>
   <main class="body">
     ${it.vars && !barVars ? `<section class="col"><h3>${esc(it.varTitle)} <small>· válassz egyet</small></h3><div class="grid" style="grid-template-columns:repeat(${it.grid||3},minmax(0,1fr))">${it.vars.map(v=>`<button class="pill ${s.v===v.k?"on":""}" aria-pressed="${s.v===v.k}" data-act="var" data-k="${v.k}"><b>${s.v===v.k?CHECK("currentColor"):""}${esc(v.n)}</b><span>${ft(v.p)}</span></button>`).join("")}</div>${it.note?`<div style="font-size:13px;color:var(--muted)">${esc(it.note)}</div>`:""}</section>` : ""}
+    ${it.flav ? `<section class="col"><h3>${esc(it.flavTitle || "Fajta")} <small>· válassz egyet</small></h3><div class="grid" style="grid-template-columns:repeat(${it.flav.length > 3 ? 2 : it.flav.length},minmax(0,1fr))">${it.flav.map(f=>`<button class="pill ${s.f===f.k?"on":""}" aria-pressed="${s.f===f.k}" data-act="flav" data-k="${f.k}"><b>${s.f===f.k?CHECK("currentColor"):""}${esc(f.n)}</b></button>`).join("")}</div></section>` : ""}
     ${it.sauce ? `<section id="sec-sauce" class="col ${S.err.sauce&&sauceMiss?"need shake":""}"><h3>Mivel kéred? <span class="req">kötelező</span> <small>· akár több is</small></h3><div class="chips sm">${[...SAUCES, NO_SAUCE].map(n=>`<button class="chip ${SAUCE_CLS[n]||""} ${s.sauces[n]?"on":""}" aria-pressed="${!!s.sauces[n]}" data-act="sauce" data-k="${n}">${s.sauces[n]?CHECK("currentColor"):""}${n}</button>`).join("")}</div>${sauceMiss && S.err.sauce?`<div class="hint">⚠ Válassz legalább egy szószt.</div>`:""}</section>` : ""}
     ${it.cheese ? `<section class="col"><h3>Sajt</h3><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${it.cheese.map(c=>`<button class="pill ${s.cheese===c.k?"on":""}" aria-pressed="${s.cheese===c.k}" data-act="cheese" data-k="${c.k}"><b>${c.n}</b><span>${c.p?"+"+ft(c.p):"–"}</span></button>`).join("")}</div></section>` : ""}
     ${it.ingr ? `<section class="col"><h3>Összetevők <small>· koppints arra, amit nem kérsz bele</small></h3><div class="chips sm">${it.ingr.map(n=>`<button class="chip ${s.without[n]?"no":"inc"}" aria-pressed="${!!s.without[n]}" data-act="without" data-k="${esc(n)}">${esc(n)}${s.without[n]?" nélkül":""}</button>`).join("")}</div></section>` : ""}
@@ -422,12 +424,13 @@ const A = {
   var(d){ S.sel.v = d.k; S.keepScroll = true; render(); },
   sauce(d){ const sc = S.sel.sauces, on = !sc[d.k]; if(on){ if(d.k === NO_SAUCE) SAUCES.forEach(k => { sc[k] = false; }); else sc[NO_SAUCE] = false; } sc[d.k] = on; delete S.err.sauce; S.keepScroll = true; render(); },
   cheese(d){ S.sel.cheese = d.k; S.keepScroll = true; render(); },
+  flav(d){ S.sel.f = d.k; S.keepScroll = true; render(); },
   without(d){ S.sel.without[d.k] = !S.sel.without[d.k]; S.keepScroll = true; render(); },
   extra(d){ S.sel.extras[d.k] = !S.sel.extras[d.k]; S.keepScroll = true; render(); },
   hot(){ S.sel.hot = (S.sel.hot + 1) % 4; S.keepScroll = true; render(); },
   qty(d){ S.qty = Math.max(1, Math.min(MAX_QTY, S.qty + (+d.d))); S.keepScroll = true; render(); },
   add(){ const it = MENU.find(i=>i.id===S.cur), s = S.sel; if(it.sauce && !Object.values(s.sauces).some(Boolean)){ S.err = {sauce:1}; S.keepScroll = true; render(); focusErr("sec-sauce"); return; }
-    const nm = it.nameVar !== undefined ? it.vars.find(x=>x.k===s.v).n + it.nameVar : it.name;
+    const nm = itemName(it, s);
     S.cart.push({id: it.id, name: nm, opts: opts(it, s), unit: unit(it, s), qty: S.qty}); saveCart(); toast(`${nm} a kosárban.`); go("menu"); },
   cq(d){ const r = S.cart[+d.i]; r.qty += +d.d; if(r.qty <= 0) S.cart.splice(+d.i, 1); saveCart(); if(!S.cart.length) return go("menu"); S.keepScroll = true; render(); },
   eat(d){ S.eat = d.k; delete S.err.eat; S.keepScroll = true; render(); },
