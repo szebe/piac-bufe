@@ -547,6 +547,20 @@ function newSel(it){ return {v: it.vars ? it.vars[0].k : null, f: it.flav ? it.f
 function unit(it, s){ let p = it.vars ? it.vars.find(x=>x.k===s.v).p : it.price;
   (it.extras||[]).forEach(e => { if(s.extras[e.k]) p += e.p; }); if(it.cheese) p += it.cheese.find(c=>c.k===s.cheese).p; return p; }
 function itemName(it, s){ if(it.flav){ const f = it.flav.find(x=>x.k===s.f) || it.flav[0], v = it.vars.find(x=>x.k===s.v); return f.n + " " + v.n; } return it.nameVar !== undefined ? it.vars.find(x=>x.k===s.v).n + it.nameVar : it.name; }
+function selFromLine(it, name, o){ const s = newSel(it), lo = (o||[]).map(x => String(x));
+  if(it.flav){ const f = it.flav.filter(f => String(name).startsWith(f.n + " ")).sort((a, b) => b.n.length - a.n.length)[0]; if(f) s.f = f.k; const v = it.vars.find(v => String(name).endsWith(" " + v.n)); if(v) s.v = v.k; }
+  else if(it.vars && it.nameVar !== undefined){ const v = it.vars.find(v => v.n + it.nameVar === name); if(v) s.v = v.k; }
+  else if(it.vars){ const v = it.vars.find(v => lo.includes(v.n) || lo.includes(v.n.toLowerCase())); if(v) s.v = v.k; }
+  lo.forEach(x => {
+    if(x === "szósz nélkül"){ s.sauces[NO_SAUCE] = true; return; }
+    if(x.startsWith("szósz: ")){ x.slice(7).split(" + ").forEach(n => { const k = SAUCES.find(k => k.toLowerCase() === n); if(k) s.sauces[k] = true; }); return; }
+    if(it.cheese){ const c = it.cheese.find(c => c.n.toLowerCase() === x); if(c){ s.cheese = c.k; return; } }
+    const e = (it.extras||[]).find(e => e.n.toLowerCase() === x); if(e){ s.extras[e.k] = true; return; }
+    if(x.startsWith("„") && x.endsWith("”")){ s.note = x.slice(1, -1); return; }
+    const h = HOT.indexOf(x); if(h > 0){ s.hot = h; return; }
+    if(it.ingr && x.endsWith(" nélkül")) x.slice(0, -7).split(", ").forEach(n => { const g = it.ingr.find(g => g.toLowerCase() === n); if(g) s.without[g] = true; });
+  });
+  return s; }
 function opts(it, s){ const o = [];
   if(it.vars && it.nameVar === undefined && !it.flav){ const n = it.vars.find(x=>x.k===s.v).n; o.push(it.keep ? n : n.toLowerCase()); }
   if(it.sauce){ if(s.sauces[NO_SAUCE]) o.push("szósz nélkül"); else { const x = SAUCES.filter(k=>s.sauces[k]); if(x.length) o.push("szósz: " + x.join(" + ").toLowerCase()); } }
@@ -738,7 +752,7 @@ function pultCfg(){ const Q = pultS(), it = MENU.find(m => m.id === Q.cur); if(!
     <div style="display:flex;align-items:baseline;gap:8px"><b class="grow" style="font-size:1.05rem">${esc(pultNm(it, s))}</b><b>${ft(u)}</b></div>${h}
     <div class="prow" style="align-items:center"><button class="btn sm ghost" data-act="pultQty" data-d="-1" aria-label="Eggyel kevesebb">−</button><b style="min-width:2ch;text-align:center;font-size:1.15rem">${Q.qty}</b><button class="btn sm ghost" data-act="pultQty" data-d="1" aria-label="Eggyel több">+</button>
       <input id="pultNote" class="pnote" maxlength="80" autocomplete="off" placeholder="megjegyzés" aria-label="Megjegyzés (nem kötelező)" data-f="pult.sel.note" value="${esc(s.note || "")}">
-      <button class="btn sm ghost" data-act="pultPickNo">Mégse</button><button class="btn pri" data-act="pultAdd">Hozzáad · ${ft(u * Q.qty)}</button></div></section>`; }
+      <button class="btn sm ghost" data-act="pultPickNo">Mégse</button><button class="btn pri" data-act="pultAdd">${Q.editIdx != null ? "Módosít" : "Hozzáad"} · ${ft(u * Q.qty)}</button></div></section>`; }
 function pultLoyRow(){ const Q = pultS(), y = Q.loy;
   if(y && y.L){ const f = Math.min(y.L.f.length, LOY_N), c = Math.min(y.L.c.length, LOY_N);
     return `<div class="ploy on"><span class="grow">★ <b>${esc(loyLabel(y))}</b>${y.L.code && y.ph ? ` <span class="small muted">(kártyaszám ${esc(y.L.code)})</span>` : ""}<br><span class="small">${f}/10 étel · ${c}/10 kávé${y.L.f.length >= LOY_N || y.L.c.length >= LOY_N ? " · <b>jár ajándék – a Pecsét oldalon váltható be</b>" : ""}</span></span><button class="btn sm ghost" data-act="pultLoyX" aria-label="Pecsét törlése a rendelésből">✕</button></div>`; }
@@ -757,7 +771,7 @@ function pultView(){ const Q = pultS(), so = (S.pub || {}).soldOut || {};
       return `<button class="pitem ${pb.c ? "c-" + pb.c : ""} ${Q.cur === m.id ? "on" : ""} ${so[m.id] ? "off" : ""}" data-act="pultPick" data-id="${esc(m.id)}" aria-label="${esc(m.name)}">${PULT_ICON[m.id] ? `<span class="pico">${PULT_ICON[m.id]}<span><b>${esc(pb.n || m.name)}</b><span class="small">${so[m.id] ? "elfogyott" : esc(pb.s || "") + p}</span></span></span>` : `<b>${esc(pb.n || m.name)}</b><span class="small">${so[m.id] ? "elfogyott" : p}</span>`}</button>`; }).join("")}</div>${inl && curIt.cat === c ? pultCfg() : ""}</div>`).join("");
   const prnLine = prnOn() ? "Ez a tablet nyomtatja a bont." : (S.cfg.printer || {}).host ? "A bont a nyomtatásra beállított tablet nyomtatja." : "Még nincs beállítva bonnyomtató (Több → Konyhai bonnyomtató).";
   const cart = `<section class="card pcart" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">${Q.edit ? `#${esc(Q.editNo)} szerkesztése` : "Pultos rendelés"}</h3>
-    ${Q.cart.length ? `<div>${Q.cart.map((r, i) => `<div class="li" style="align-items:flex-start"><span class="grow"><b>${r.qty}× ${esc(r.name)}</b>${r.opts.length ? `<br><span class="small muted">${esc(r.opts.join(", "))}</span>` : ""}</span><span style="white-space:nowrap">${ft(r.unit * r.qty)}</span><button class="btn sm ghost" data-act="pultDel" data-i="${i}" aria-label="${esc(r.name)} törlése">✕</button></div>`).join("")}</div>` : `<div class="empty">Koppints egy ételre vagy italra.</div>`}
+    ${Q.cart.length ? `<div>${Q.cart.map((r, i) => `<div class="li" style="align-items:flex-start"><span class="grow"><b>${r.qty}× ${esc(r.name)}</b>${r.opts.length ? `<br><span class="small muted">${esc(r.opts.join(", "))}</span>` : ""}</span><span style="white-space:nowrap">${ft(r.unit * r.qty)}</span>${Q.editIdx === i ? `<span class="pill" style="background:var(--accent-soft);color:var(--accent)">szerkesztés…</span>` : `<button class="btn sm ghost" data-act="pultEditLine" data-i="${i}" aria-label="${esc(r.name)} szerkesztése">✎ Szerk.</button><button class="btn sm ghost" data-act="pultDel" data-i="${i}" aria-label="${esc(r.name)} törlése">✕</button>`}</div>`).join("")}</div>` : `<div class="empty">Koppints egy ételre vagy italra.</div>`}
     <div id="pultEatBox" class="${Q.eatErr ? "pneed" : ""}" style="display:flex;flex-direction:column;gap:6px"><span class="label">${Q.eatErr ? "Válaszd ki a folytatáshoz:" : "Helyben vagy elvitel? (kötelező)"}</span>
     <div class="seg peat">${[["helyben","Helyben"],["elvitel","Elvitel"]].map(([k, l]) => `<button class="${Q.eat === k ? "on" : ""} ${Q.eatErr ? "pflash" : ""}" data-act="pultEat" data-k="${k}" aria-pressed="${Q.eat === k}">${l}</button>`).join("")}</div></div>
     <label class="field"><span>Név vagy jel (nem kötelező)</span><input id="pultName" maxlength="40" autocomplete="off" placeholder="pl. Kati, piros sapka" data-f="pult.name" value="${esc(Q.name || "")}"></label>
@@ -2287,8 +2301,13 @@ const A = {
   pultBack(){ if(S.pult && S.pult.edit){ S.pult = S.pultBak || null; S.pultBak = null; } S.sub = null; render(); },
   pultPick(d){ const it = MENU.find(m => m.id === d.id); if(!it) return; const Q = pultS();
     if(((S.pub||{}).soldOut||{})[it.id]) toast(`${it.name}: elfogyottnak van jelölve, de felvehető.`);
-    Q.cur = it.id; Q.sel = newSel(it); Q.qty = 1; render(); setTimeout(() => { const e = $(".pcfg"); if(e && e.scrollIntoView) e.scrollIntoView({block:"nearest", behavior:"smooth"}); }, 0); },
-  pultPickNo(){ const Q = pultS(); Q.cur = null; Q.sel = null; render(); },
+    Q.cur = it.id; Q.sel = newSel(it); Q.qty = 1; Q.editIdx = null; render(); setTimeout(() => { const e = $(".pcfg"); if(e && e.scrollIntoView) e.scrollIntoView({block:"nearest", behavior:"smooth"}); }, 0); },
+  pultPickNo(){ const Q = pultS(); Q.cur = null; Q.sel = null; Q.editIdx = null; render(); },
+  // felvett tétel szerkesztése: a tétel betöltődik a választóba, „Módosít” után a helyére kerül
+  pultEditLine(d){ const Q = pultS(), i = +d.i, r = Q.cart[i], it = r && MENU.find(m => m.id === r.id); if(!it) return toast("Ez a tétel nem szerkeszthető – töröld és vedd fel újra.");
+    if(Q.cur && Q.editIdx == null) return toast("Előbb add hozzá (vagy Mégse) a nyitott tételt.");
+    Q.cur = it.id; Q.sel = selFromLine(it, r.name, r.opts); Q.qty = r.qty; Q.editIdx = i; render();
+    setTimeout(() => { const e = $(".pcfg"); if(e && e.scrollIntoView) e.scrollIntoView({block:"nearest", behavior:"smooth"}); }, 0); },
   pultVar(d){ pultS().sel.v = d.k; render(); },
   pultFlav(d){ pultS().sel.f = d.k; render(); },
   pultSauce(d){ const sc = pultS().sel.sauces, on = !sc[d.k]; if(on){ if(d.k === NO_SAUCE) SAUCES.forEach(k => { sc[k] = false; }); else sc[NO_SAUCE] = false; } sc[d.k] = on; render(); },
@@ -2298,9 +2317,10 @@ const A = {
   pultHot(){ const s = pultS().sel; s.hot = (s.hot + 1) % 4; render(); },
   pultQty(d){ const Q = pultS(); Q.qty = Math.max(1, Math.min(20, Q.qty + (+d.d))); render(); },
   pultAdd(){ const Q = pultS(), it = MENU.find(m => m.id === Q.cur); if(!it) return; const s = Q.sel;
-    Q.cart.push({id: it.id, name: pultNm(it, s), opts: opts(it, s).slice(0, 8), unit: unit(it, s), qty: Q.qty});
-    Q.cur = null; Q.sel = null; Q.qty = 1; render(); },
-  pultDel(d){ pultS().cart.splice(+d.i, 1); render(); },
+    const line = {id: it.id, name: pultNm(it, s), opts: opts(it, s).slice(0, 8), unit: unit(it, s), qty: Q.qty};
+    if(Q.editIdx != null && Q.cart[Q.editIdx]) Q.cart[Q.editIdx] = line; else Q.cart.push(line);
+    Q.cur = null; Q.sel = null; Q.qty = 1; Q.editIdx = null; render(); },
+  pultDel(d){ const Q = pultS(); Q.cart.splice(+d.i, 1); if(Q.editIdx != null){ Q.cur = null; Q.sel = null; Q.editIdx = null; } render(); },
   pultEat(d){ const Q = pultS(); Q.eat = d.k; Q.eatErr = 0; render(); },
   async pultSend(){ const Q = pultS(); if(!Q.cart.length || Q.sending) return;
     if(!Q.eat){ Q.eatErr = (Q.eatErr || 0) + 1; render(); const bx = $("#pultEatBox"); if(bx && bx.scrollIntoView) bx.scrollIntoView({block: "center", behavior: "smooth"}); try{ navigator.vibrate && navigator.vibrate(60); }catch(e){} return; }

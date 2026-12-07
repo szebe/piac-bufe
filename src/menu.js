@@ -22,6 +22,21 @@ function unit(it, s){ let p = it.vars ? it.vars.find(x=>x.k===s.v).p : it.price;
   (it.extras||[]).forEach(e => { if(s.extras[e.k]) p += e.p; }); if(it.cheese) p += it.cheese.find(c=>c.k===s.cheese).p; return p; }
 // tétel neve: fajta + méret (üdítő: „Coca-Cola 3 dl”), vagy fajta + utótag (nameVar), különben a név
 function itemName(it, s){ if(it.flav){ const f = it.flav.find(x=>x.k===s.f) || it.flav[0], v = it.vars.find(x=>x.k===s.v); return f.n + " " + v.n; } return it.nameVar !== undefined ? it.vars.find(x=>x.k===s.v).n + it.nameVar : it.name; }
+// felvett tétel visszaalakítása választássá (név + opciók alapján) – a felvett tétel utólagos szerkesztéséhez
+function selFromLine(it, name, o){ const s = newSel(it), lo = (o||[]).map(x => String(x));
+  if(it.flav){ const f = it.flav.filter(f => String(name).startsWith(f.n + " ")).sort((a, b) => b.n.length - a.n.length)[0]; if(f) s.f = f.k; const v = it.vars.find(v => String(name).endsWith(" " + v.n)); if(v) s.v = v.k; }
+  else if(it.vars && it.nameVar !== undefined){ const v = it.vars.find(v => v.n + it.nameVar === name); if(v) s.v = v.k; }
+  else if(it.vars){ const v = it.vars.find(v => lo.includes(v.n) || lo.includes(v.n.toLowerCase())); if(v) s.v = v.k; }
+  lo.forEach(x => {
+    if(x === "szósz nélkül"){ s.sauces[NO_SAUCE] = true; return; }
+    if(x.startsWith("szósz: ")){ x.slice(7).split(" + ").forEach(n => { const k = SAUCES.find(k => k.toLowerCase() === n); if(k) s.sauces[k] = true; }); return; }
+    if(it.cheese){ const c = it.cheese.find(c => c.n.toLowerCase() === x); if(c){ s.cheese = c.k; return; } }
+    const e = (it.extras||[]).find(e => e.n.toLowerCase() === x); if(e){ s.extras[e.k] = true; return; }
+    if(x.startsWith("„") && x.endsWith("”")){ s.note = x.slice(1, -1); return; }
+    const h = HOT.indexOf(x); if(h > 0){ s.hot = h; return; }
+    if(it.ingr && x.endsWith(" nélkül")) x.slice(0, -7).split(", ").forEach(n => { const g = it.ingr.find(g => g.toLowerCase() === n); if(g) s.without[g] = true; });
+  });
+  return s; }
 function opts(it, s){ const o = [];
   if(it.vars && it.nameVar === undefined && !it.flav){ const n = it.vars.find(x=>x.k===s.v).n; o.push(it.keep ? n : n.toLowerCase()); }
   if(it.sauce){ if(s.sauces[NO_SAUCE]) o.push("szósz nélkül"); else { const x = SAUCES.filter(k=>s.sauces[k]); if(x.length) o.push("szósz: " + x.join(" + ").toLowerCase()); } }
