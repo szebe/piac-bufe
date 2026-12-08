@@ -1,0 +1,48 @@
+// Voucherek: felvétel (szabad szöveg + gyorsgombok, opcionális telefon), névsor / felvételi sorrend, keresés, szerkesztés, beváltás, visszaállítás, törlés
+// Futtatás: python3 build.py && python3 test/make-mock.py && PW=$(npm root -g)/playwright node test/t82.js
+const { chromium } = require(process.env.PW||'playwright');
+let fail = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'HIBA ') + m); if(!c) fail++; };
+(async()=>{ const b = await chromium.launch(); const p = await b.newPage({viewport:{width:400,height:860}}); p.on('pageerror', e=>{ console.log('PAGEERR', e.message); fail++; });
+await p.goto('file://'+__dirname+'/mockyr.html'); await p.waitForTimeout(400);
+await p.fill('#lgPw','titok'); await p.click('[data-act=fbLogin]'); await p.waitForTimeout(400); await p.click('[data-act=pickMe][data-id=b]'); await p.waitForTimeout(300);
+if(await p.$('#pinA')){ await p.fill('#pinA','1111'); await p.fill('#pinB','1111'); await p.click('[data-act=pinCreate]'); await p.waitForTimeout(400); }
+await p.evaluate(()=>{ S.alarmFor=null; S.snooze[INV_ID()]=Date.now()+1e7; renderAlarm(); A.nav({tab:'order'}); }); await p.waitForTimeout(300);
+ok(await p.isVisible('[data-act=vchOpen]'), 'Rendelés fül: ott a 🎟 Voucher gomb');
+await p.click('[data-act=vchOpen]'); await p.waitForTimeout(200);
+const add = async (name, what, phone, quick) => { await p.click('[data-act=vchNew]'); await p.fill('#vchName', name); if(what) await p.fill('#vchWhat', what);
+  if(quick) for(const q of quick) await p.click(`[data-act=vchQuick][data-t="${q}"]`); if(phone) await p.fill('#vchPhone', phone); await p.click('[data-act=vchSave]'); await p.waitForTimeout(250); };
+await add('Zoltán', '', '', ['1 ingyen étel', '1 ingyen kávé']);
+await add('Ábel', 'ingyen ebéd a születésnapján', '30 123 4567');
+await add('Kati', '2 ingyen kávé', '');
+const names = async () => p.$$eval('.vch b', els => els.map(e => e.textContent));
+ok(JSON.stringify(await p.evaluate(()=>S.vouchers.find(v=>v.name==='Zoltán').what)) === '"1 ingyen étel + 1 ingyen kávé"', 'gyorsgombok összefűzik a szöveget');
+await p.click('[data-act=vchSortSet][data-k=time]'); await p.waitForTimeout(100);
+ok(JSON.stringify(await names()) === '["Zoltán","Ábel","Kati"]', 'felvételi sorrend');
+await p.click('[data-act=vchSortSet][data-k=abc]'); await p.waitForTimeout(100);
+ok(JSON.stringify(await names()) === '["Ábel","Kati","Zoltán"]', 'névsor (magyar ábécé szerint)');
+ok(await p.locator('.vch a[href="tel:301234567"]').count() === 1, 'telefonszám megjelenik, hívható');
+await p.fill('#vchQ', 'kávé'); await p.waitForTimeout(150);
+ok(JSON.stringify(await names()) === '["Kati","Zoltán"]', 'keresés a szövegben');
+await p.fill('#vchQ', ''); await p.waitForTimeout(150);
+// üres név nem menthető
+await p.click('[data-act=vchNew]'); await p.click('[data-act=vchSave]'); await p.waitForTimeout(100);
+ok(await p.evaluate(()=>S.vouchers.length) === 3 && await p.isVisible('.vchform'), 'üres név: nem menti');
+await p.click('[data-act=vchCancel]');
+// szerkesztés
+const kid = await p.evaluate(()=>S.vouchers.find(v=>v.name==='Kati').id);
+await p.click(`[data-act=vchEditOpen][data-id="${kid}"]`); await p.fill('#vchWhat', '3 ingyen kávé'); await p.click('[data-act=vchSave]'); await p.waitForTimeout(200);
+ok(await p.evaluate(id => window.__store.get('vouchers/' + id).what, kid) === '3 ingyen kávé', 'szerkesztés mentve');
+// beváltás (két koppintás)
+await p.click(`[data-act=vchUse][data-id="${kid}"]`); await p.waitForTimeout(100);
+ok(await p.evaluate(id => !window.__store.get('vouchers/' + id).used, kid), 'első koppintásra még nem váltja be');
+await p.click(`[data-act=vchUse][data-id="${kid}"]`); await p.waitForTimeout(200);
+ok(await p.evaluate(id => window.__store.get('vouchers/' + id).used === true, kid) && JSON.stringify(await p.$$eval('section.card .vch b', els => els.map(e => e.textContent))) === '["Ábel","Zoltán"]', 'beváltva: kikerül az érvényesek közül');
+ok(/Beváltott/.test(await p.textContent('details')), 'a beváltottak külön, összecsukva');
+await p.screenshot({path: __dirname + '/../shot82.png', fullPage: true});
+await p.click('details summary'); await p.click(`[data-act=vchUndo][data-id="${kid}"]`); await p.waitForTimeout(200);
+ok(await p.evaluate(id => window.__store.get('vouchers/' + id).used === false, kid), 'visszaállítás: újra érvényes');
+// törlés (két koppintás)
+const zid = await p.evaluate(()=>S.vouchers.find(v=>v.name==='Zoltán').id);
+await p.click(`[data-act=vchDel][data-id="${zid}"]`); await p.click(`[data-act=vchDel][data-id="${zid}"]`); await p.waitForTimeout(200);
+ok(await p.evaluate(id => !window.__store.get('vouchers/' + id), zid), 'törlés');
+console.log(fail ? `\n${fail} HIBA` : '\nMINDEN OK'); await b.close(); process.exit(fail ? 1 : 0); })();

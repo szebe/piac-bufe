@@ -414,6 +414,10 @@ body.wide #app{max-width:1400px}
 .pchip.no.on{background:var(--danger);border-color:var(--danger);text-decoration:line-through}
 .wbcol{background:var(--surface2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:10px}
 .wbcol h3{margin:2px 4px;display:flex;align-items:center;gap:8px}
+.vch{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.vch .vchwhat{font-weight:700;color:var(--accent);margin:2px 0}
+.vch.used .vchwhat{color:var(--muted);text-decoration:line-through}
+.vchbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .wbminis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 .wbmini{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 10px;color:var(--fg);font:inherit;min-height:96px;cursor:pointer}
 .wbmini.new{border:2px solid #E8890C}
@@ -1204,7 +1208,7 @@ function view(){
   if(BACKEND==="fb" && needsPin(meStaff()) && !unlocked()){ S.pinFor = S.me; return pinView(); }
   if(S.inv) return invView();
   switch(S.tab){
-    case "order": return S.sub==="olog" ? orderLogView() : S.sub==="pult" ? pultView() : S.sub==="loy" ? loyView() : S.sub==="pre" || BACKEND!=="fb" ? orderView() : webView();
+    case "order": return S.sub==="voucher" ? voucherView() : S.sub==="olog" ? orderLogView() : S.sub==="pult" ? pultView() : S.sub==="loy" ? loyView() : S.sub==="pre" || BACKEND!=="fb" ? orderView() : webView();
     case "shift": return shiftView();
     case "stock": return stockView();
     case "more": return moreView();
@@ -1306,6 +1310,7 @@ function webView(){ const ro = isReadonly(), W = S.web||[], pub = S.pub||{}, so 
   return `<div class="stack">
     <div class="wbbar">${ro ? "" : `<button class="btn pri" style="min-height:50px;font-size:1.05rem" data-act="pultOpen">＋ Új rendelés</button>`}
       <button class="btn ghost" data-act="preOpen">Előrendelések</button>
+      ${BACKEND==="fb" ? `<button class="btn ghost" data-act="vchOpen">🎟 Voucher</button>` : ""}
       ${ro ? "" : `<button class="btn ghost" data-act="loyOpen">★ Pecsét</button>
       <button class="btn ${S.webCtl ? "pri" : "ghost"}" data-act="webCtl" aria-expanded="${!!S.webCtl}">Online: ${stTxt}${!pub.live || pub.test ? ` <span class="srctag pult" style="margin-left:4px">teszt</span>` : ""}${soN ? ` · ${soN} elfogyott` : ""} ${S.webCtl ? "▴" : "▾"}</button>`}
       <span class="grow"></span>${ro ? "" : tmrInline()}${isAdmin() ? '<span class="badge">admin</span>' : ro ? '<span class="badge">olvasó</span>' : ""}${me ? `<button class="who" data-act="switchMe" aria-label="Felhasználó váltása">${esc(me.name)} ▾</button>` : ""}</div>
@@ -1327,6 +1332,36 @@ async function phonesWrite(fn){ await write("config/phones", async r => { const 
 async function webBlockPhone(phone){ const k = phoneKey(phone), h = await webHash(phone);
   await phonesWrite(p => { p.blocked[k] = Date.now(); delete p.trusted[k]; return p; });
   const bl = new Set((S.pub||{}).blockedH||[]); if(h) bl.add(h); await pubWrite({blockedH: [...bl]}); }
+/* ---------- Voucherek: vendéglátás (ingyen étel, ital, kávé…) – szabad szöveg, név szerint vagy felvételi sorrendben ---------- */
+const VCH_QUICK = ["1 ingyen étel", "1 ingyen ital", "1 ingyen kávé", "1 ingyen hamburger", "1 ingyen hot dog"];
+const vchSort = () => ls.get("pb.vchSort") === "abc" ? "abc" : "time";
+function voucherView(){ const ro = isReadonly(), F = S.f, V = S.vouchers || [], q = String(F.vchQ || "").trim().toLowerCase();
+  const match = v => !q || [v.name, v.what, v.phone].some(x => String(x || "").toLowerCase().includes(q));
+  const sorted = list => vchSort() === "abc" ? list.slice().sort((a, b) => String(a.name||"").localeCompare(String(b.name||""), "hu", {sensitivity:"base"})) : list.slice().sort((a, b) => (a.at||0) - (b.at||0));
+  const act = sorted(V.filter(v => !v.used && match(v))), used = V.filter(v => v.used && match(v)).sort((a, b) => (b.usedAt||0) - (a.usedAt||0));
+  const ed = F.vchEdit; // "new" vagy azonosító
+  const form = id => { const v = id === "new" ? {} : (V.find(x => x.id === id) || {});
+    return `<section class="card vchform" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">${id === "new" ? "Új voucher" : "Voucher szerkesztése"}</h3>
+      <label class="field"><span>Kinek (név)</span><input id="vchName" data-f="f.vchName" value="${esc(F.vchName ?? v.name ?? "")}" placeholder="pl. Kovács Pista" autocomplete="off"></label>
+      <label class="field"><span>Mit kap (szabadon írható)</span><textarea id="vchWhat" data-f="f.vchWhat" rows="2" placeholder="pl. 1 ingyen étel + kávé">${esc(F.vchWhat ?? v.what ?? "")}</textarea></label>
+      <div class="chips sm">${VCH_QUICK.map(t => `<button class="chip" data-act="vchQuick" data-t="${esc(t)}">+ ${esc(t)}</button>`).join("")}</div>
+      <label class="field"><span>Telefonszám (nem kötelező)</span><input id="vchPhone" type="tel" inputmode="tel" data-f="f.vchPhone" value="${esc(F.vchPhone ?? v.phone ?? "")}" placeholder="pl. 30 123 4567" autocomplete="off"></label>
+      <div class="row"><button class="btn pri grow" data-act="vchSave">Mentés</button><button class="btn grow" data-act="vchCancel">Mégse</button></div></section>`; };
+  const row = v => { const tel = String(v.phone || "").replace(/[^\d+]/g, "");
+    return `<div class="vch ${v.used ? "used" : ""}"><div class="grow"><b>${esc(v.name || "–")}</b><div class="vchwhat">${esc(v.what || "")}</div>
+      <div class="small muted">${tel ? `<a href="tel:${esc(tel)}">${esc(v.phone)}</a> · ` : ""}${v.used ? `beváltva ${esc(new Date(v.usedAt).toLocaleDateString("hu-HU"))}${v.usedBy ? " · " + esc(staffName(v.usedBy) || "") : ""}` : `felvette ${esc(staffName(v.by) || "")} · ${esc(new Date(v.at).toLocaleDateString("hu-HU"))}`}</div></div>
+      ${ro ? "" : v.used ? `<button class="btn sm ghost" data-act="vchUndo" data-id="${esc(v.id)}">Visszaállítás</button>` : `<div class="vchbtns"><button class="btn sm pri" data-act="vchUse" data-id="${esc(v.id)}">${F.vchUseSure === v.id ? "Biztos? Koppints újra" : "Beváltás"}</button><button class="btn sm ghost" data-act="vchEditOpen" data-id="${esc(v.id)}">Szerk.</button><button class="btn sm ghost" data-act="vchDel" data-id="${esc(v.id)}" aria-label="${esc(v.name || "")} törlése">${F.vchDelSure === v.id ? "Törlöd?" : "✕"}</button></div>`}</div>
+      ${ed === v.id ? form(v.id) : ""}`; };
+  return header("Voucherek") + `<div class="stack"><div class="row" style="flex-wrap:wrap"><button class="btn ghost" data-act="vchBack">‹ Rendelések</button><span class="grow"></span>${ro || ed === "new" ? "" : `<button class="btn pri" data-act="vchNew">＋ Új voucher</button>`}</div>
+    ${ed === "new" ? form("new") : ""}
+    <section class="card" style="display:flex;flex-direction:column;gap:8px">
+      <div class="row" style="flex-wrap:wrap;gap:8px"><input id="vchQ" data-f="f.vchQ" data-rr="1" value="${esc(F.vchQ || "")}" placeholder="Keresés (név, szöveg, telefon)" style="flex:1;min-width:180px" autocomplete="off">
+        <div class="seg peat" role="group" aria-label="Sorrend">${[["abc","Névsor"],["time","Felvétel sorrend"]].map(([k,l]) => `<button class="${vchSort()===k?"on":""}" aria-pressed="${vchSort()===k}" data-act="vchSortSet" data-k="${k}">${l}</button>`).join("")}</div></div>
+      <h3 style="margin:4px 0 0">Érvényes <span class="muted small">${act.length}</span></h3>
+      ${act.length ? act.map(row).join("") : `<div class="muted small" style="padding:10px 4px">${q ? "Nincs találat." : "Még nincs voucher. Az ＋ Új voucher gombbal vehetsz fel."}</div>`}
+    </section>
+    ${used.length ? `<details class="card"><summary><b>Beváltott</b> <span class="muted small">${used.length}</span></summary>${used.map(row).join("")}</details>` : ""}
+  </div>`; }
 function loyView(){ const ro = isReadonly(), Q = S.loy;
   let h = header("Törzsvásárlói pecsét") + `<div class="stack"><button class="btn ghost" style="align-self:flex-start" data-act="loyBack">‹ Vissza</button>`;
   if(!Q || !Q.L){ return h + `<section class="card" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Vásárló azonosítása</h3>
@@ -2367,6 +2402,32 @@ const A = {
   webBack(){ S.sub = null; render(); },
   preOpen(){ S.tab = "order"; S.sub = "pre"; window.scrollTo(0,0); render(); },
   loyOpen(){ S.tab = "order"; S.sub = "loy"; S.loy = null; window.scrollTo(0,0); render(); },
+  vchOpen(){ S.tab = "order"; S.sub = "voucher"; window.scrollTo(0,0); render(); },
+  vchBack(){ S.sub = null; S.f.vchEdit = null; render(); },
+  vchSortSet(d){ ls.set("pb.vchSort", d.k); render(); },
+  vchNew(){ Object.assign(S.f, {vchEdit: "new", vchName: undefined, vchWhat: undefined, vchPhone: undefined}); render(); setTimeout(() => { const e = $("#vchName"); if(e) e.focus(); }, 0); },
+  vchEditOpen(d){ Object.assign(S.f, {vchEdit: d.id, vchName: undefined, vchWhat: undefined, vchPhone: undefined}); render(); },
+  vchCancel(){ S.f.vchEdit = null; render(); },
+  vchQuick(d){ const cur = String(S.f.vchWhat ?? (($("#vchWhat")||{}).value || "")).trim(); S.f.vchWhat = cur ? cur + " + " + d.t : d.t; render(); },
+  async vchSave(){ const F = S.f, id = F.vchEdit; if(!id) return;
+    const name = String(F.vchName ?? (($("#vchName")||{}).value || "")).trim().slice(0, 60), what = String(F.vchWhat ?? (($("#vchWhat")||{}).value || "")).trim().slice(0, 200), phone = String(F.vchPhone ?? (($("#vchPhone")||{}).value || "")).trim().slice(0, 30);
+    if(!name) return toast("Írd be, kinek szól a voucher.");
+    if(!what) return toast("Írd be, mit kap (pl. 1 ingyen étel).");
+    const nid = id === "new" ? "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : id;
+    try{ await write("vouchers/" + nid, r => id === "new" ? r.set({name, what, phone, used: false, ...by()}) : r.set({name, what, phone, editedBy: S.me, editedAt: Date.now()}, {merge: true})); }catch(e){ return; }
+    if(id === "new") (S.vouchers = S.vouchers || []).push({id: nid, name, what, phone, used: false, by: S.me, at: Date.now()});
+    else Object.assign((S.vouchers||[]).find(v => v.id === id) || {}, {name, what, phone});
+    S.f.vchEdit = null; toast(id === "new" ? "Voucher felvéve." : "Voucher módosítva."); render(); },
+  async vchUse(d){ if(S.f.vchUseSure !== d.id){ S.f.vchUseSure = d.id; render(); setTimeout(() => { if(S.f.vchUseSure === d.id){ S.f.vchUseSure = null; render(); } }, 4000); return; }
+    S.f.vchUseSure = null; const upd = {used: true, usedAt: Date.now(), usedBy: S.me};
+    try{ await write("vouchers/" + d.id, r => r.set(upd, {merge: true})); }catch(e){ return; }
+    Object.assign((S.vouchers||[]).find(v => v.id === d.id) || {}, upd); toast("Beváltva."); render(); },
+  async vchUndo(d){ const upd = {used: false, usedAt: 0, usedBy: ""};
+    try{ await write("vouchers/" + d.id, r => r.set(upd, {merge: true})); }catch(e){ return; }
+    Object.assign((S.vouchers||[]).find(v => v.id === d.id) || {}, upd); toast("Visszaállítva – újra érvényes."); render(); },
+  async vchDel(d){ if(S.f.vchDelSure !== d.id){ S.f.vchDelSure = d.id; render(); setTimeout(() => { if(S.f.vchDelSure === d.id){ S.f.vchDelSure = null; render(); } }, 4000); return; }
+    S.f.vchDelSure = null; try{ await write("vouchers/" + d.id, r => r.delete()); }catch(e){ return; }
+    S.vouchers = (S.vouchers||[]).filter(v => v.id !== d.id); toast("Törölve."); render(); },
   loyBack(){ loyScanStop(); S.sub = null; S.loy = null; render(); },
   loyReset(){ S.loy = null; delete S.f.loyPh; render(); },
   async loyFind(){ try{ const id = await loyResolve(S.f.loyPh); await loyLoadId(id); }catch(e){ S.loy = {err: e.message || "Nem sikerült."}; render(); } },
@@ -3020,6 +3081,7 @@ function wire(){
       if(webLoaded && S.web.some(o => o.status === "new" && !had.has(o.id))) alarmTick(); webLoaded = true; render(); bonAuto(); }, err);
     db.doc("public/menu").onSnapshot(s => { S.pub = s.exists ? (s.data()||{}) : {}; pubSync(); if(S.tab==="order") render(); }, err);
     db.doc("config/phones").onSnapshot(s => { S.phones = s.exists ? (s.data()||{}) : {}; if(S.tab==="order") render(); }, err);
+    db.collection("vouchers").onSnapshot(q => { S.vouchers = q.docs.map(x => ({id:x.id, ...x.data()})); if(S.sub === "voucher") render(); }, err);
   }
   db.doc("unavail/main").onSnapshot(s => { S.unavail = s.exists ? (s.data()||{}) : {}; render(); }, err);
   db.doc("freezer/main").onSnapshot(s => { S.freezer = s.exists ? {...s.data()} : {}; render(); }, err);
