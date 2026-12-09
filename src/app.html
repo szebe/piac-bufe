@@ -1335,7 +1335,7 @@ async function webBlockPhone(phone){ const k = phoneKey(phone), h = await webHas
 /* ---------- Voucherek: vendéglátás (ingyen étel, ital, kávé…) – szabad szöveg, név szerint vagy felvételi sorrendben ---------- */
 const VCH_QUICK = ["1 ingyen étel", "1 ingyen ital", "1 ingyen kávé", "1 ingyen hamburger", "1 ingyen hot dog"];
 const vchSort = () => ls.get("pb.vchSort") === "abc" ? "abc" : "time";
-function voucherView(){ const ro = isReadonly(), F = S.f, V = S.vouchers || [], q = String(F.vchQ || "").trim().toLowerCase();
+function voucherView(){ const ro = isReadonly(), F = S.f, V = [...new Map((S.vouchers || []).map(v => [v.id, v])).values()], q = String(F.vchQ || "").trim().toLowerCase();
   const match = v => !q || [v.name, v.what, v.phone].some(x => String(x || "").toLowerCase().includes(q));
   const sorted = list => vchSort() === "abc" ? list.slice().sort((a, b) => String(a.name||"").localeCompare(String(b.name||""), "hu", {sensitivity:"base"})) : list.slice().sort((a, b) => (a.at||0) - (b.at||0));
   const act = sorted(V.filter(v => !v.used && match(v))), used = V.filter(v => v.used && match(v)).sort((a, b) => (b.usedAt||0) - (a.usedAt||0));
@@ -2409,13 +2409,16 @@ const A = {
   vchEditOpen(d){ Object.assign(S.f, {vchEdit: d.id, vchName: undefined, vchWhat: undefined, vchPhone: undefined}); render(); },
   vchCancel(){ S.f.vchEdit = null; render(); },
   vchQuick(d){ const cur = String(S.f.vchWhat ?? (($("#vchWhat")||{}).value || "")).trim(); S.f.vchWhat = cur ? cur + " + " + d.t : d.t; render(); },
-  async vchSave(){ const F = S.f, id = F.vchEdit; if(!id) return;
+  async vchSave(){ const F = S.f, id = F.vchEdit; if(!id || F.vchSaving) return;
     const name = String(F.vchName ?? (($("#vchName")||{}).value || "")).trim().slice(0, 60), what = String(F.vchWhat ?? (($("#vchWhat")||{}).value || "")).trim().slice(0, 200), phone = String(F.vchPhone ?? (($("#vchPhone")||{}).value || "")).trim().slice(0, 30);
     if(!name) return toast("Írd be, kinek szól a voucher.");
     if(!what) return toast("Írd be, mit kap (pl. 1 ingyen étel).");
     const nid = id === "new" ? "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : id;
-    try{ await write("vouchers/" + nid, r => id === "new" ? r.set({name, what, phone, used: false, ...by()}) : r.set({name, what, phone, editedBy: S.me, editedAt: Date.now()}, {merge: true})); }catch(e){ return; }
-    if(id === "new") (S.vouchers = S.vouchers || []).push({id: nid, name, what, phone, used: false, by: S.me, at: Date.now()});
+    F.vchSaving = true; // dupla koppintás ellen
+    try{ await write("vouchers/" + nid, r => id === "new" ? r.set({name, what, phone, used: false, ...by()}) : r.set({name, what, phone, editedBy: S.me, editedAt: Date.now()}, {merge: true})); }catch(e){ F.vchSaving = false; return; }
+    F.vchSaving = false;
+    // a felhőből érkező frissítés már hozzáadhatta – csak akkor tesszük be, ha még nincs a listában (különben kétszer látszott)
+    if(id === "new" && !(S.vouchers || []).some(v => v.id === nid)) (S.vouchers = S.vouchers || []).push({id: nid, name, what, phone, used: false, by: S.me, at: Date.now()});
     else Object.assign((S.vouchers||[]).find(v => v.id === id) || {}, {name, what, phone});
     S.f.vchEdit = null; toast(id === "new" ? "Voucher felvéve." : "Voucher módosítva."); render(); },
   async vchUse(d){ if(S.f.vchUseSure !== d.id){ S.f.vchUseSure = d.id; render(); setTimeout(() => { if(S.f.vchUseSure === d.id){ S.f.vchUseSure = null; render(); } }, 4000); return; }

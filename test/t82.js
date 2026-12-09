@@ -15,6 +15,7 @@ await add('Zoltán', '', '', ['1 ingyen étel', '1 ingyen kávé']);
 await add('Ábel', 'ingyen ebéd a születésnapján', '30 123 4567');
 await add('Kati', '2 ingyen kávé', '');
 const names = async () => p.$$eval('.vch b', els => els.map(e => e.textContent));
+ok(await p.locator('.vch').count() === 3 && await p.evaluate(()=>S.vouchers.length) === 3, 'minden voucher csak egyszer látszik (nem duplán)');
 ok(JSON.stringify(await p.evaluate(()=>S.vouchers.find(v=>v.name==='Zoltán').what)) === '"1 ingyen étel + 1 ingyen kávé"', 'gyorsgombok összefűzik a szöveget');
 await p.click('[data-act=vchSortSet][data-k=time]'); await p.waitForTimeout(100);
 ok(JSON.stringify(await names()) === '["Zoltán","Ábel","Kati"]', 'felvételi sorrend');
@@ -24,6 +25,12 @@ ok(await p.locator('.vch a[href="tel:301234567"]').count() === 1, 'telefonszám 
 await p.fill('#vchQ', 'kávé'); await p.waitForTimeout(150);
 ok(JSON.stringify(await names()) === '["Kati","Zoltán"]', 'keresés a szövegben');
 await p.fill('#vchQ', ''); await p.waitForTimeout(150);
+// valódi Firestore-sorrend: a helyi pillanatkép már a mentés közben megérkezik → nem lehet dupla
+await p.evaluate(()=>{ const ow = window.write; window.write = async (path, fn) => { await ow(path, fn); const id = path.split('/')[1]; if(!S.vouchers.some(v=>v.id===id)) S.vouchers = [...S.vouchers, {id, name:'Dóra', what:'1 ingyen tea', phone:'', used:false, by:S.me, at:Date.now()}]; }; });
+const dn = await p.evaluate(async()=>{ Object.assign(S.f, {vchEdit:'new', vchName:'Dóra', vchWhat:'1 ingyen tea', vchPhone:''}); await A.vchSave(); return [S.vouchers.filter(v=>v.name==='Dóra').length, document.querySelectorAll('.vch').length - [...document.querySelectorAll('.vch b')].filter(e=>e.textContent!=='Dóra').length]; });
+ok(dn[0] === 1 && dn[1] === 1, 'ha a felhőfrissítés előbb ér ide, akkor is csak egyszer látszik');
+await p.waitForTimeout(200);
+await p.evaluate(async()=>{ const v = S.vouchers.find(v=>v.name==='Dóra'); S.f.vchDelSure = v.id; await A.vchDel({id: v.id}); });
 // üres név nem menthető
 await p.click('[data-act=vchNew]'); await p.click('[data-act=vchSave]'); await p.waitForTimeout(100);
 ok(await p.evaluate(()=>S.vouchers.length) === 3 && await p.isVisible('.vchform'), 'üres név: nem menti');
