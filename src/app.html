@@ -414,7 +414,8 @@ body.wide #app{max-width:1400px}
 .pchip.no.on{background:var(--danger);border-color:var(--danger);text-decoration:line-through}
 .wbcol{background:var(--surface2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:10px}
 .wbcol h3{margin:2px 4px;display:flex;align-items:center;gap:8px}
-.vmit input{min-height:44px}
+.vmit input{min-height:48px;font-size:1.15rem}
+.vmit .vmno{min-width:2ch;color:var(--muted);font-weight:700}
 .vmbox .vmlist{display:flex;flex-direction:column;gap:4px;background:var(--surface2);border-radius:10px;padding:10px 12px}
 .vmbox .vmsum{border-top:1px solid var(--line);padding-top:6px;margin-top:2px;font-size:1.1rem}
 .vmrow td{color:#2F6B2F}
@@ -1051,7 +1052,7 @@ function renderAlarm(){
     if(!v){ $("#overlay").innerHTML = ""; return; }
     $("#overlay").innerHTML = `<div class="alarm" role="alertdialog" aria-labelledby="alT"><div class="box calm vmbox">
       <span class="label">🌱 Vegán Malac bevételek · ${esc(fmtDay(v.date).split(",")[0])}</span>
-      <div class="vmlist">${(v.items||[]).filter(e => num(e.amt) > 0).map(e => `<div class="row"><span class="grow">${esc(e.name || "tétel")}</span><b>${ft(num(e.amt))}</b></div>`).join("")}
+      <div class="vmlist">${(v.items||[]).filter(e => num(e.amt) > 0).map((e, i) => `<div class="row"><span class="grow">${esc(e.name || (i + 1) + ".")}</span><b>${ft(num(e.amt))}</b></div>`).join("")}
         <div class="row vmsum"><span class="grow">Összesen</span><b>${ft(vmSum(v))}</b></div></div>
       <h2 id="alT">Kérlek, üssétek be a pénztárgépbe!</h2>
       <div class="note w">Csak akkor nyomd meg, ha kész a feladat!</div>
@@ -2136,10 +2137,19 @@ async function saveCashDraft(){
     if(best) celebrate(best, tot, doc.date); else if(wkBest) celebrate("week", tot, doc.date); else toast("Kasszazárás mentve.");
   }
 }
+const vmRow = (i, amt, dis) => `<div class="row vmit"><span class="vmno" aria-hidden="true">${i + 1}.</span>
+  <input id="vma_${i}" data-f="f.vmItems.${i}.amt" data-vmi="${i}" type="number" inputmode="numeric" enterkeyhint="next" min="0" step="1" value="${esc(amt ?? "")}" placeholder="Összeg (Ft)" aria-label="${i + 1}. összeg" ${dis ? "disabled" : ""} style="flex:1;min-width:0">
+  ${dis ? "" : `<button class="btn sm ghost" data-act="vmDel" data-i="${i}" aria-label="${i + 1}. összeg törlése">✕</button>`}</div>`;
+// gépelés közben nincs újrarajzolás (különben a kurzor ugrál): csak az összeg frissül, és ha az utolsó mező kitöltődött, jön egy új
+function vmLive(){ const L = S.f.vmItems || [], sumEl = $("#vmSum"); if(sumEl) sumEl.textContent = ft(L.reduce((a, e) => a + num(e.amt), 0));
+  if(L.length && num(L[L.length - 1].amt) > 0){ L.push({amt:""}); const box = $(".vmitems"); if(box) box.insertAdjacentHTML("beforeend", vmRow(L.length - 1, "", false)); } }
 function veganView(){ const F = S.f, d = F.vmDate || today(), id = d, v = (S.vegan||[]).find(x => x.id === id) || null, owner = isOwnerish(), ro = isReadonly();
   const items = F.vmItems && F.vmItemsFor === id ? F.vmItems : ((v && v.items) || []).map(e => ({...e}));
-  if(!(F.vmItems && F.vmItemsFor === id)){ F.vmItems = items.length ? items : [{name:"", amt:""}]; F.vmItemsFor = id; }
-  const its = F.vmItems, locked = !!(v && v.closed), sum = its.reduce((a, e) => a + num(e.amt), 0);
+  if(!(F.vmItems && F.vmItemsFor === id)){ F.vmItems = items.length ? items : [{amt:""}]; F.vmItemsFor = id; }
+  const locked = !!(v && v.closed);
+  // csak összegek: ha az utolsó mezőbe összeg kerül, magától jön egy újabb üres mező
+  if(!locked && !isReadonly()){ const L = F.vmItems; if(!L.length || num(L[L.length - 1].amt) > 0) L.push({amt:""}); }
+  const its = locked ? F.vmItems.filter(e => num(e.amt) > 0) : F.vmItems, sum = its.reduce((a, e) => a + num(e.amt), 0);
   const status = !v || !v.closed ? "" : v.entered
     ? `<div class="note i">✓ Beütve a pénztárgépbe: ${esc(staffName(v.enteredBy) || "")}, ${tsLabel(v.enteredAt)}. A ${esc(fmtDay(v.enteredDay).split(",")[0])} kasszazárásnál külön Vegán Malac bevételként szerepel, a büfé forgalmából levonva.</div>`
     : `<div class="note w">Lezárva (${esc(staffName(v.closedBy) || "")}, ${tsLabel(v.closedAt)}). A pultnál felugró ablak kéri a beütést – még nem ütötték be.</div>`;
@@ -2147,10 +2157,7 @@ function veganView(){ const F = S.f, d = F.vmDate || today(), id = d, v = (S.veg
   return header("Vegán Malac bevételek") + `<div class="stack">${back}
   <section class="card" style="display:flex;flex-direction:column;gap:10px">
     <label class="field"><span>Melyik nap bevétele</span><input id="vmDate" type="date" max="${today()}" data-f="f.vmDate" data-rr="1" value="${esc(d)}"></label>
-    <div class="vmitems">${its.map((e, i) => `<div class="row vmit"><input id="vmn_${i}" data-f="f.vmItems.${i}.name" value="${esc(e.name || "")}" placeholder="Megnevezés (pl. ebéd menü)" ${locked || ro ? "disabled" : ""} style="flex:2;min-width:0" autocomplete="off">
-      <input id="vma_${i}" data-f="f.vmItems.${i}.amt" data-rr="1" type="number" inputmode="numeric" min="0" step="1" value="${esc(e.amt ?? "")}" placeholder="Ft" ${locked || ro ? "disabled" : ""} style="flex:1;min-width:0">
-      ${locked || ro ? "" : `<button class="btn sm ghost" data-act="vmDel" data-i="${i}" aria-label="Tétel törlése">✕</button>`}</div>`).join("")}</div>
-    ${locked || ro ? "" : `<button class="btn ghost" data-act="vmAdd">＋ Tétel</button>`}
+    <div class="vmitems">${its.map((e, i) => vmRow(i, e.amt, locked || ro)).join("")}</div>
     <div class="row"><b class="grow">Összesen</b><b id="vmSum">${ft(sum)}</b></div>
     ${locked || ro ? "" : `<div class="row"><button class="btn grow" data-act="vmSaveDraft">Mentés (még nem zárom le)</button></div>
       <button class="btn pri" data-act="vmClose">${F.vmCloseSure === id ? "Biztosan lezárod? Koppints újra" : "Nap lezárása – mehet a pultba beütésre"}</button>
@@ -2651,13 +2658,11 @@ const A = {
   async orderStatus(d){ const o = S.orders.find(x=>x.id===d.id); if(!o) return; o.status = d.st; o.by=S.me; o.at=Date.now(); if(d.st==="kesz"){ o.doneBy=S.me; o.doneAt=Date.now(); } if(S.alarmFor===o.id) S.alarmFor=null; render();
     await write("orders/"+d.id, r => r.update({status:d.st, by:S.me, at:Date.now(), ...(d.st==="kesz"?{doneBy:S.me, doneAt:Date.now()}:{})})); },
   vmPick(d){ S.f.vmDate = d.d; S.f.vmItemsFor = null; S.f.vmCloseSure = null; window.scrollTo(0,0); render(); },
-  vmAdd(){ S.f.vmItems.push({name:"", amt:""}); render(); setTimeout(() => { const e = $("#vmn_" + (S.f.vmItems.length - 1)); if(e) e.focus(); }, 0); },
-  vmDel(d){ S.f.vmItems.splice(+d.i, 1); if(!S.f.vmItems.length) S.f.vmItems.push({name:"", amt:""}); render(); },
+  vmDel(d){ S.f.vmItems.splice(+d.i, 1); render(); },
   async vmSave(close){ const F = S.f, id = F.vmDate || today(), old = (S.vegan||[]).find(x => x.id === id);
     if(old && old.closed) return toast("Ez a nap már le van zárva.");
-    const items = (F.vmItems||[]).map(e => ({name: String(e.name||"").trim().slice(0, 60), amt: Math.round(num(e.amt))})).filter(e => e.name || e.amt > 0);
-    if(items.some(e => !(e.amt > 0))) return toast("Minden tételhez írj összeget.");
-    if(close && !items.length) return toast("Előbb vegyél fel legalább egy tételt.");
+    const items = (F.vmItems||[]).map(e => ({amt: Math.round(num(e.amt))})).filter(e => e.amt > 0);
+    if(close && !items.length) return toast("Előbb írj be legalább egy összeget.");
     const doc = {date: id, items, editedBy: S.me, editedAt: Date.now(), ...(close ? {closed: true, closedBy: S.me, closedAt: Date.now(), entered: false} : {})};
     try{ await write("vegan/" + id, r => r.merge(doc)); }catch(e){ return; }
     const cur = (S.vegan = S.vegan || []).find(x => x.id === id); if(cur) Object.assign(cur, doc); else S.vegan.push({id, ...doc});
@@ -2991,8 +2996,10 @@ function onField(e){
   if(f.startsWith("bk.") && !S.f.bkEdit && !hasArrived(bakeDoc(today())) && BAKERY.every(([k])=> S.bk[k]!=null && S.bk[k]!=="")){ A.bakeSave().catch(()=>{}); return; }
   if(f.startsWith("bo.") && BAKERY.every(([k])=> S.bo[k]!=null && S.bo[k]!=="")){ const d = bakeDoc(today()); if(!(d && d.ordered)){ A.bakeOrdSave().catch(()=>{}); return; } }
   if(f.startsWith("close.")){ renderAlarm(); return; }
+  if(f.startsWith("f.vmItems.")){ vmLive(); return; }
   if(el.tagName==="SELECT" || el.type==="checkbox" || (el.dataset.rr && e.type==="input")) render();
 }
+document.addEventListener("keydown", e => { if(e.key === "Enter" && e.target && e.target.dataset && e.target.dataset.vmi != null){ e.preventDefault(); const n = $("#vma_" + (+e.target.dataset.vmi + 1)); if(n) n.focus(); } });
 document.addEventListener("keydown", e => { if((e.key==="Enter"||e.key===" ") && e.target.matches && e.target.matches('[role="button"][data-act]')){ e.preventDefault(); e.target.click(); } });
 document.addEventListener("input", onField);
 document.addEventListener("change", onField);
