@@ -414,6 +414,10 @@ body.wide #app{max-width:1400px}
 .pchip.no.on{background:var(--danger);border-color:var(--danger);text-decoration:line-through}
 .wbcol{background:var(--surface2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:10px}
 .wbcol h3{margin:2px 4px;display:flex;align-items:center;gap:8px}
+.vmit input{min-height:44px}
+.vmbox .vmlist{display:flex;flex-direction:column;gap:4px;background:var(--surface2);border-radius:10px;padding:10px 12px}
+.vmbox .vmsum{border-top:1px solid var(--line);padding-top:6px;margin-top:2px;font-size:1.1rem}
+.vmrow td{color:#2F6B2F}
 .vch{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .vch .vchwhat{font-weight:700;color:var(--accent);margin:2px 0}
 .vch.used .vchwhat{color:var(--muted);text-decoration:line-through}
@@ -870,7 +874,7 @@ function fbAdapter(fs){
     collection: p => fs.collection(p),
     // tranzakció útvonallal (a konyhai bon „lefoglalásához”, hogy két tablet ne nyomtassa ugyanazt)
     tx: typeof fs.runTransaction !== "function" ? null : fn => fs.runTransaction(t => fn({ get: p => t.get(fs.doc(p)), update: (p, d) => t.update(fs.doc(p), d), set: (p, d) => t.set(fs.doc(p), d) })),
-    doc: p => { const r = fs.doc(p); return { id:r.id, path:r.path, get:(o)=>r.get(o), set:d=>r.set(d), merge:d=>r.set(d, {merge:true}), delete:()=>r.delete(), onSnapshot:(a,b)=>r.onSnapshot(a,b),
+    doc: p => { const r = fs.doc(p); return { id:r.id, path:r.path, get:(o)=>r.get(o), set:(d, o)=>o ? r.set(d, o) : r.set(d), merge:d=>r.set(d, {merge:true}), delete:()=>r.delete(), onSnapshot:(a,b)=>r.onSnapshot(a,b),
       update:d=>{ const a = flat(d, [], []); return a.length ? r.update(...a) : Promise.resolve(); } }; }
   };
 }
@@ -975,6 +979,7 @@ function alarmTick(){ try{ if(S.bakery && S.bakery.length) autoArrive(); }catch(
   { const fresh = webNew().filter(o => !webPlayed.has(o.id)); if(fresh.length){ fresh.forEach(o => webPlayed.add(o.id)); if(!S.close) ordPlay(); } }
   let next = wn.length ? { id: "web-" + wn[0].id } : due[0];
   const invHere = invNotifyHere();
+  if(!next && !isClosed(today()) && vmHere()){ const v = vmPending().find(v => !(S.snooze["vm-" + v.id] > now)); if(v) next = { id: "vm-" + v.id }; }
   if(!next && invHere && invDue() && !(S.snooze[INV_ID()] > now)) next = { id: INV_ID() };
   if(!next && invHere && kremDue() && !(S.snooze[KREM_ID()] > now)) next = { id: KREM_ID() };
   if(!next && invHere && bakeCloseDue() && !(S.snooze["bake-"+today()] > now)) next = { id: "bake-"+today() };
@@ -983,7 +988,7 @@ function alarmTick(){ try{ if(S.bakery && S.bakery.length) autoArrive(); }catch(
     if(S.alarmFor !== next.id){ S.alarmFor = next.id; renderAlarm(); }
     if(!next.id.startsWith("web-") && (!lastBeep[next.id] || now - lastBeep[next.id] >= 5*60000 - 1000)){ lastBeep[next.id] = now; beep(); }
   } else if(S.alarmFor){ S.alarmFor = null; renderAlarm(); }
-  document.title = next ? (next.id.startsWith("cash-") ? "⏰ Kasszazárás" : next.id.startsWith("inv-") ? "⏰ Leltár!" : next.id.startsWith("krem-") ? "⏰ Krémleltár!" : next.id.startsWith("bake-") ? "⏰ Pékáru zárás!" : "⏰ Előrendelés!") : "Büfé CRM";
+  document.title = next ? (next.id.startsWith("cash-") ? "⏰ Kasszazárás" : next.id.startsWith("inv-") ? "⏰ Leltár!" : next.id.startsWith("krem-") ? "⏰ Krémleltár!" : next.id.startsWith("bake-") ? "⏰ Pékáru zárás!" : next.id.startsWith("vm-") ? "🌱 Vegán Malac beütés" : "⏰ Előrendelés!") : "Büfé CRM";
 }
 /* ---------- native (Android app) notifications: alarms also fire when the app is closed ---------- */
 const LN = () => { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.LocalNotifications; };
@@ -1039,6 +1044,19 @@ function renderAlarm(){
       <div class="note w">5 percenként jelez, amíg ki nem töltöd.</div>
       <button class="btn pri" data-act="bakeCloseOpen">Kitöltés most</button>
       <button class="btn ghost" data-act="bakeCloseLater">Emlékeztess 5 perc múlva</button></div></div>`;
+    return;
+  }
+  if(S.alarmFor && S.alarmFor.startsWith("vm-")){
+    const v = (S.vegan||[]).find(x => "vm-" + x.id === S.alarmFor);
+    if(!v){ $("#overlay").innerHTML = ""; return; }
+    $("#overlay").innerHTML = `<div class="alarm" role="alertdialog" aria-labelledby="alT"><div class="box calm vmbox">
+      <span class="label">🌱 Vegán Malac bevételek · ${esc(fmtDay(v.date).split(",")[0])}</span>
+      <div class="vmlist">${(v.items||[]).filter(e => num(e.amt) > 0).map(e => `<div class="row"><span class="grow">${esc(e.name || "tétel")}</span><b>${ft(num(e.amt))}</b></div>`).join("")}
+        <div class="row vmsum"><span class="grow">Összesen</span><b>${ft(vmSum(v))}</b></div></div>
+      <h2 id="alT">Kérlek, üssétek be a pénztárgépbe!</h2>
+      <div class="note w">Csak akkor nyomd meg, ha kész a feladat!</div>
+      <button class="btn pri" data-act="vmEntered" data-id="${esc(v.id)}">Beütöttem a pénztárgépbe</button>
+      <div class="row"><button class="btn ghost grow" data-act="snooze" data-id="vm-${esc(v.id)}" data-min="15">Szundi 15 perc</button><button class="btn ghost grow" data-act="snooze" data-id="vm-${esc(v.id)}" data-min="60">Szundi 1 óra</button></div></div></div>`;
     return;
   }
   if(S.alarmFor && S.alarmFor.startsWith("cash-")){
@@ -1121,6 +1139,15 @@ function scheduledMsgs(){ const t = today(); return S.msgs.filter(m => !m.delete
 function unreadMsgs(){ return liveMsgs().filter(m => !(m.readBy && m.readBy[S.me]) && m.by !== S.me).length; }
 function openReqs(){ return S.reqs.filter(r => r.status === "nyitott" && r.date >= today()); }
 function prevCash(date){ return S.cash.filter(c => c.date < date && c.close!=null && c.close!=="").sort((a,b)=> a.date < b.date ? 1 : -1)[0]; }
+/* ---------- Vegán Malac Kifőzde bevételei (ugyanaz a cég, de külön kell kezelni) ----------
+   Több → Vegán Malac bevételek: napi tételek → „Nap lezárása” → felugró ablak a pultnál („Kérlek, üssétek be a pénztárgépbe!…”), szundizható.
+   Amikor valaki „Beütöttem” gombot nyom, azon a napon a kasszazárásnál ez külön sorban levonódik a büfé forgalmából. */
+const vmPending = () => (S.vegan || []).filter(v => v.closed && !v.entered && vmSum(v) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
+// hol ugorjon fel: a piaci telefonon (Admin főfiók) és annál, aki ma be van osztva műszakra
+const vmHere = () => invNotifyHere() || shiftOf(today()).some(e => e.staffId === S.me);
+const vmSum = v => (v.items || []).reduce((a, e) => a + num(e.amt), 0);
+const vmFor = date => (S.vegan || []).filter(v => v.entered && v.enteredDay === date);
+const vmTotal = date => vmFor(date).reduce((a, v) => a + vmSum(v), 0);
 function cashCalc(c, prev){
   const exp = (c.exp||[]).reduce((a,e)=> a + num(e.amt), 0), wd = (c.wd||[]).reduce((a,e)=> a + num(e.amt), 0);
   if(!prev || c.close==="" || c.close==null) return { exp, wd, cashT:null, total:null };
@@ -1969,6 +1996,7 @@ function movesView(){
 /* ----- more ----- */
 function moreView(){
   if(S.sub==="cash" && canCash()) return cashView();
+  if(S.sub==="vegan" && canCash()) return veganView();
   if(S.sub==="temp") return tempView();
   if(S.sub==="bakery") return bakeryView();
   if(S.sub==="olog") return orderLogView();
@@ -1981,6 +2009,7 @@ function moreView(){
   const um = unreadMsgs(), rq = openReqs().length;
   return header() + `<div class="menu">
     ${canCash()?`<button data-act="goSub" data-sub="cash"><span class="grow">Kasszazárás<small>Záró egyenleg, kiadások, kártyás forgalom</small></span>›</button>`:""}
+    ${canCash() && BACKEND==="fb"?`<button data-act="goSub" data-sub="vegan"><span class="grow">🌱 Vegán Malac bevételek<small>${vmPending().length ? `${vmPending().length} nap beütésre vár` : "Heti tételek a pénztárgépbe – külön a büfé bevételétől"}</small></span>${vmPending().length?`<span class="pill w">${vmPending().length}</span>`:""}›</button>`:""}
     <button data-act="goSub" data-sub="bakery"><span class="grow">Pékáru érkezés<small>Naponta beérkezett kifli, zsemle, kenyér</small></span>›</button>
     <button data-act="goSub" data-sub="temp"><span class="grow">Hőmérsékletnapló<small>Hűtők hőfoka nyitáskor</small></span>›</button>
     <button data-act="goSub" data-sub="msgs"><span class="grow">Üzenőfal<small>${um?`${um} olvasatlan`:"Közlemények"}</small></span>${um?`<span class="pill d">${um}</span>`:""}›</button>
@@ -2009,7 +2038,8 @@ function loadCashDraft(){
 }
 const MEDAL_GOLD = `<svg class="medal" viewBox="0 0 34 34" aria-hidden="true"><path d="M10 2h5l2 8-5 3zM24 2h-5l-2 8 5 3z" fill="#b3261e"/><circle cx="17" cy="21" r="11" fill="#e4a92a" stroke="#8a5a00" stroke-width="2"/><path d="M17 14l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#fff6d8"/></svg>`;
 const MEDAL_SILVER = `<svg class="medal" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="19" r="10" fill="#cfd6d9" stroke="#6b7a80" stroke-width="2"/><text x="17" y="23" text-anchor="middle" font-size="11" font-weight="800" fill="#3d4a50" font-family="system-ui,sans-serif">2</text></svg>`;
-function cashTotal(h){ const r = cashCalc(h, prevCash(h.date)); return r.total; }
+// a büfé forgalma: a Vegán Malac aznap beütött bevétele nélkül (rangsor, ünneplés, export)
+function cashTotal(h){ const r = cashCalc(h, prevCash(h.date)); return r.total == null ? null : r.total - vmTotal(h.date); }
 const MEDAL_TROPHY = `<svg class="medal" viewBox="0 0 34 34" aria-hidden="true"><path d="M9 5h16v6a8 8 0 0 1-16 0z" fill="#e4a92a" stroke="#8a5a00" stroke-width="2"/><path d="M9 7H5a4 4 0 0 0 4 6M25 7h4a4 4 0 0 1-4 6" fill="none" stroke="#8a5a00" stroke-width="2"/><path d="M15 19h4v5h-4z" fill="#8a5a00"/><path d="M10 25h14v4H10z" fill="#5a3a00"/></svg>`;
 const MEDAL_CROWN = `<svg class="medal" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="gcr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe17a"/><stop offset=".5" stop-color="#e4a92a"/><stop offset="1" stop-color="#b8740a"/></linearGradient></defs><circle cx="17" cy="17" r="16" fill="#1b1b1b"/><path d="M7 23l-1-11 6 5 5-8 5 8 6-5-1 11z" fill="url(#gcr)" stroke="#fff3c4" stroke-width="1"/><circle cx="12" cy="20" r="1.4" fill="#b3261e"/><circle cx="17" cy="19" r="1.6" fill="#1d7a3e"/><circle cx="22" cy="20" r="1.4" fill="#b3261e"/></svg>`;
 function allCashTotals(){ return S.cash.map(c=>({d:c.date, t:cashTotal(c)})).filter(x=>x.t!=null); }
@@ -2064,7 +2094,7 @@ function cashPopView(){
 }
 /* ---- Google Táblázat szinkron ---- */
 function driveRow(c){ const r = cashCalc(c, prevCash(c.date)), d = parseYmd(c.date);
-  return { date:c.date, nap:DAYS[d.getDay()], close:c.close, card:c.card, exp:r.exp, expList:(c.exp||[]).map(e=>`${e.name}: ${e.amt}`).join("; "), wd:r.wd, wdList:[...(c.wd||[]).map(e=>`${e.note||"kivét"}: ${e.amt}${e.by?" ("+staffName(e.by)+")":""}`), ...(c.wdAfter||[]).map(e=>`zárás után – ${e.note||"kivét"}: ${e.amt}${e.by?" ("+staffName(e.by)+")":""}`)].join("; "), cashT:r.cashT, total:r.total, by:staffName(c.by), at:c.at ? new Date(c.at).toLocaleString("hu-HU") : "" }; }
+  return { date:c.date, nap:DAYS[d.getDay()], close:c.close, card:c.card, exp:r.exp, expList:(c.exp||[]).map(e=>`${e.name}: ${e.amt}`).join("; "), wd:r.wd, wdList:[...(c.wd||[]).map(e=>`${e.note||"kivét"}: ${e.amt}${e.by?" ("+staffName(e.by)+")":""}`), ...(c.wdAfter||[]).map(e=>`zárás után – ${e.note||"kivét"}: ${e.amt}${e.by?" ("+staffName(e.by)+")":""}`)].join("; "), cashT:r.cashT, total:r.total, vm: vmTotal(c.date), buffe: r.total == null ? null : r.total - vmTotal(c.date), by:staffName(c.by), at:c.at ? new Date(c.at).toLocaleString("hu-HU") : "" }; }
 const driveTargets = () => ((S.drive && S.drive.targets) || []).filter(t => t && t.url && t.key);
 async function drivePushOne(t, rows){
   const res = await fetch(t.url, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify({key:t.key, rows})});
@@ -2106,6 +2136,30 @@ async function saveCashDraft(){
     if(best) celebrate(best, tot, doc.date); else if(wkBest) celebrate("week", tot, doc.date); else toast("Kasszazárás mentve.");
   }
 }
+function veganView(){ const F = S.f, d = F.vmDate || today(), id = d, v = (S.vegan||[]).find(x => x.id === id) || null, owner = isOwnerish(), ro = isReadonly();
+  const items = F.vmItems && F.vmItemsFor === id ? F.vmItems : ((v && v.items) || []).map(e => ({...e}));
+  if(!(F.vmItems && F.vmItemsFor === id)){ F.vmItems = items.length ? items : [{name:"", amt:""}]; F.vmItemsFor = id; }
+  const its = F.vmItems, locked = !!(v && v.closed), sum = its.reduce((a, e) => a + num(e.amt), 0);
+  const status = !v || !v.closed ? "" : v.entered
+    ? `<div class="note i">✓ Beütve a pénztárgépbe: ${esc(staffName(v.enteredBy) || "")}, ${tsLabel(v.enteredAt)}. A ${esc(fmtDay(v.enteredDay).split(",")[0])} kasszazárásnál külön Vegán Malac bevételként szerepel, a büfé forgalmából levonva.</div>`
+    : `<div class="note w">Lezárva (${esc(staffName(v.closedBy) || "")}, ${tsLabel(v.closedAt)}). A pultnál felugró ablak kéri a beütést – még nem ütötték be.</div>`;
+  const hist = (S.vegan||[]).filter(x => x.closed).slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 12);
+  return header("Vegán Malac bevételek") + `<div class="stack">${back}
+  <section class="card" style="display:flex;flex-direction:column;gap:10px">
+    <label class="field"><span>Melyik nap bevétele</span><input id="vmDate" type="date" max="${today()}" data-f="f.vmDate" data-rr="1" value="${esc(d)}"></label>
+    <div class="vmitems">${its.map((e, i) => `<div class="row vmit"><input id="vmn_${i}" data-f="f.vmItems.${i}.name" value="${esc(e.name || "")}" placeholder="Megnevezés (pl. ebéd menü)" ${locked || ro ? "disabled" : ""} style="flex:2;min-width:0" autocomplete="off">
+      <input id="vma_${i}" data-f="f.vmItems.${i}.amt" data-rr="1" type="number" inputmode="numeric" min="0" step="1" value="${esc(e.amt ?? "")}" placeholder="Ft" ${locked || ro ? "disabled" : ""} style="flex:1;min-width:0">
+      ${locked || ro ? "" : `<button class="btn sm ghost" data-act="vmDel" data-i="${i}" aria-label="Tétel törlése">✕</button>`}</div>`).join("")}</div>
+    ${locked || ro ? "" : `<button class="btn ghost" data-act="vmAdd">＋ Tétel</button>`}
+    <div class="row"><b class="grow">Összesen</b><b id="vmSum">${ft(sum)}</b></div>
+    ${locked || ro ? "" : `<div class="row"><button class="btn grow" data-act="vmSaveDraft">Mentés (még nem zárom le)</button></div>
+      <button class="btn pri" data-act="vmClose">${F.vmCloseSure === id ? "Biztosan lezárod? Koppints újra" : "Nap lezárása – mehet a pultba beütésre"}</button>
+      <div class="small muted">Lezárás után a pultnál felugró ablak kéri, hogy üssék be a pénztárgépbe (szundizható). Amikor „Beütöttem”, aznap a kasszazárásnál külön sorban levonódik a büfé forgalmából.</div>`}
+    ${status}
+    ${locked && !v.entered && owner ? `<button class="btn ghost" data-act="vmReopen">Lezárás visszavonása (javításhoz)</button>` : ""}
+  </section>
+  ${hist.length ? `<section class="card"><h3 style="margin:0 0 6px">Korábbi napok</h3><div class="list">${hist.map(x => `<button class="li" data-act="vmPick" data-d="${esc(x.id)}" style="width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit"><span class="grow">${esc(fmtDay(x.date))}<br><span class="small muted">${x.entered ? `beütve ${esc(fmtDay(x.enteredDay).split(",")[0])} · ${esc(staffName(x.enteredBy)||"")}` : "beütésre vár"}</span></span><b>${ft(vmSum(x))}</b> <span class="pill ${x.entered ? "ok" : "w"}">${x.entered ? "kész" : "vár"}</span></button>`).join("")}</div></section>` : ""}
+  </div>`; }
 function cashView(){
   if(!S.cashDraft || !S.cashPop) loadCashDraft();
   const c = S.cashDraft, prev = prevCash(S.cashDate), r = cashCalc(c, prev), saved = S.cash.find(x=>x.date===S.cashDate);
@@ -2122,7 +2176,11 @@ function cashView(){
       ${(c.wdAfter||[]).length ? (isOwnerish() ? cashRow("wda", "Pénzkivét zárás után", ft(c.wdAfter.reduce((x,e)=>x+num(e.amt),0)), "a következő napi nyitóból vonódik le") : `<tr><td>Pénzkivét zárás után<br><span class="small muted">a következő napi nyitóból vonódik le</span></td><td class="r"><b>${ft(c.wdAfter.reduce((x,e)=>x+num(e.amt),0))}</b></td></tr>`) : ""}
       <tr><td>Készpénzes forgalom</td><td class="r">${r.cashT==null?"—":ft(r.cashT)}</td></tr>
       ${cashRow("card", "Bankkártyás forgalom", c.card===""||c.card==null ? null : ft(c.card))}
-      <tr><td><b>Teljes napi forgalom</b></td><td class="r"><b>${r.total==null?"—":ft(r.total)}</b></td></tr>
+      ${(() => { const vm = vmFor(S.cashDate), vt = vm.reduce((a, v) => a + vmSum(v), 0);
+        if(!vt) return `<tr><td><b>Teljes napi forgalom</b></td><td class="r"><b>${r.total==null?"—":ft(r.total)}</b></td></tr>`;
+        return `<tr><td>Teljes napi forgalom (pénztárgép)</td><td class="r">${r.total==null?"—":ft(r.total)}</td></tr>
+          <tr class="vmrow"><td>🌱 Ebből Vegán Malac bevétel<br><span class="small muted">${vm.map(v => `${fmtDay(v.date).split(",")[0]}: ${ft(vmSum(v))}`).join(" · ")}</span></td><td class="r"><b>− ${ft(vt)}</b></td></tr>
+          <tr><td><b>Piac Büfé napi forgalma</b></td><td class="r"><b>${r.total==null?"—":ft(r.total - vt)}</b></td></tr>`; })()}
     </tbody></table>
     <div class="small muted">Koppints a ✎ jelű sorra az összeg beírásához. Az OK azonnal ment.</div>
     ${!prev?`<div class="small muted">Az első nap után számol: a készpénzes forgalomhoz az előző napi záró egyenleg kell.</div>`:""}
@@ -2427,7 +2485,7 @@ const A = {
     if(!what) return toast("Írd be, mit kap (pl. 1 ingyen étel).");
     const nid = id === "new" ? "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : id;
     F.vchSaving = true; // dupla koppintás ellen
-    try{ await write("vouchers/" + nid, r => id === "new" ? r.set({name, what, phone, used: false, ...by()}) : r.set({name, what, phone, editedBy: S.me, editedAt: Date.now()}, {merge: true})); }catch(e){ F.vchSaving = false; return; }
+    try{ await write("vouchers/" + nid, r => id === "new" ? r.set({name, what, phone, used: false, ...by()}) : r.merge({name, what, phone, editedBy: S.me, editedAt: Date.now()})); }catch(e){ F.vchSaving = false; return; }
     F.vchSaving = false;
     // a felhőből érkező frissítés már hozzáadhatta – csak akkor tesszük be, ha még nincs a listában (különben kétszer látszott)
     if(id === "new" && !(S.vouchers || []).some(v => v.id === nid)) (S.vouchers = S.vouchers || []).push({id: nid, name, what, phone, used: false, by: S.me, at: Date.now()});
@@ -2435,10 +2493,10 @@ const A = {
     S.f.vchEdit = null; toast(id === "new" ? "Voucher felvéve." : "Voucher módosítva."); render(); },
   async vchUse(d){ if(S.f.vchUseSure !== d.id){ S.f.vchUseSure = d.id; render(); setTimeout(() => { if(S.f.vchUseSure === d.id){ S.f.vchUseSure = null; render(); } }, 4000); return; }
     S.f.vchUseSure = null; const upd = {used: true, usedAt: Date.now(), usedBy: S.me};
-    try{ await write("vouchers/" + d.id, r => r.set(upd, {merge: true})); }catch(e){ return; }
+    try{ await write("vouchers/" + d.id, r => r.merge(upd)); }catch(e){ return; }
     Object.assign((S.vouchers||[]).find(v => v.id === d.id) || {}, upd); toast("Beváltva."); render(); },
   async vchUndo(d){ const upd = {used: false, usedAt: 0, usedBy: ""};
-    try{ await write("vouchers/" + d.id, r => r.set(upd, {merge: true})); }catch(e){ return; }
+    try{ await write("vouchers/" + d.id, r => r.merge(upd)); }catch(e){ return; }
     Object.assign((S.vouchers||[]).find(v => v.id === d.id) || {}, upd); toast("Visszaállítva – újra érvényes."); render(); },
   async vchDel(d){ if(S.f.vchDelSure !== d.id){ S.f.vchDelSure = d.id; render(); setTimeout(() => { if(S.f.vchDelSure === d.id){ S.f.vchDelSure = null; render(); } }, 4000); return; }
     S.f.vchDelSure = null; try{ await write("vouchers/" + d.id, r => r.delete()); }catch(e){ return; }
@@ -2592,6 +2650,26 @@ const A = {
   },
   async orderStatus(d){ const o = S.orders.find(x=>x.id===d.id); if(!o) return; o.status = d.st; o.by=S.me; o.at=Date.now(); if(d.st==="kesz"){ o.doneBy=S.me; o.doneAt=Date.now(); } if(S.alarmFor===o.id) S.alarmFor=null; render();
     await write("orders/"+d.id, r => r.update({status:d.st, by:S.me, at:Date.now(), ...(d.st==="kesz"?{doneBy:S.me, doneAt:Date.now()}:{})})); },
+  vmPick(d){ S.f.vmDate = d.d; S.f.vmItemsFor = null; S.f.vmCloseSure = null; window.scrollTo(0,0); render(); },
+  vmAdd(){ S.f.vmItems.push({name:"", amt:""}); render(); setTimeout(() => { const e = $("#vmn_" + (S.f.vmItems.length - 1)); if(e) e.focus(); }, 0); },
+  vmDel(d){ S.f.vmItems.splice(+d.i, 1); if(!S.f.vmItems.length) S.f.vmItems.push({name:"", amt:""}); render(); },
+  async vmSave(close){ const F = S.f, id = F.vmDate || today(), old = (S.vegan||[]).find(x => x.id === id);
+    if(old && old.closed) return toast("Ez a nap már le van zárva.");
+    const items = (F.vmItems||[]).map(e => ({name: String(e.name||"").trim().slice(0, 60), amt: Math.round(num(e.amt))})).filter(e => e.name || e.amt > 0);
+    if(items.some(e => !(e.amt > 0))) return toast("Minden tételhez írj összeget.");
+    if(close && !items.length) return toast("Előbb vegyél fel legalább egy tételt.");
+    const doc = {date: id, items, editedBy: S.me, editedAt: Date.now(), ...(close ? {closed: true, closedBy: S.me, closedAt: Date.now(), entered: false} : {})};
+    try{ await write("vegan/" + id, r => r.merge(doc)); }catch(e){ return; }
+    const cur = (S.vegan = S.vegan || []).find(x => x.id === id); if(cur) Object.assign(cur, doc); else S.vegan.push({id, ...doc});
+    F.vmItemsFor = null; F.vmCloseSure = null; render(); toast(close ? "Lezárva – a pultnál felugró ablak kéri a beütést." : "Mentve."); },
+  vmSaveDraft(){ return A.vmSave(false); },
+  vmClose(){ const id = S.f.vmDate || today(); if(S.f.vmCloseSure !== id){ S.f.vmCloseSure = id; render(); setTimeout(() => { if(S.f.vmCloseSure === id){ S.f.vmCloseSure = null; render(); } }, 5000); return; } return A.vmSave(true); },
+  async vmReopen(){ const id = S.f.vmDate || today(), v = (S.vegan||[]).find(x => x.id === id); if(!v || v.entered) return;
+    const upd = {closed: false}; try{ await write("vegan/" + id, r => r.merge(upd)); }catch(e){ return; } Object.assign(v, upd); S.f.vmItemsFor = null; render(); toast("Újra szerkeszthető."); },
+  async vmEntered(d){ const v = (S.vegan||[]).find(x => x.id === d.id); S.alarmFor = null; renderAlarm(); if(!v || v.entered) return render();
+    const upd = {entered: true, enteredBy: S.me, enteredAt: Date.now(), enteredDay: today()}; Object.assign(v, upd); render();
+    try{ await write("vegan/" + v.id, r => r.merge(upd)); }catch(e){ return; }
+    toast("Köszönöm! A mai kasszazárásnál külön Vegán Malac bevételként jelenik meg.", 6000); },
   snooze(d){ S.snooze[d.id] = Date.now() + (Number(d.min)||5)*60000; lastBeep[d.id] = 0; S.alarmFor = null; render(); },
   goShift(d){ const target = parseYmd(d.date), wd = (target.getDay()+6)%7; const ws = addDays(target, -wd); ws.setHours(0,0,0,0);
     S.weekOff = Math.round((ws - weekStart(0)) / (7*86400000)); S.tab="shift"; S.sub=null; S.personCal=null; S.shiftForm=null; window.scrollTo(0,0); render();
@@ -3096,6 +3174,7 @@ function wire(){
       if(webLoaded && S.web.some(o => o.status === "new" && !had.has(o.id))) alarmTick(); webLoaded = true; render(); bonAuto(); }, err);
     db.doc("public/menu").onSnapshot(s => { S.pub = s.exists ? (s.data()||{}) : {}; pubSync(); if(S.tab==="order") render(); }, err);
     db.doc("config/phones").onSnapshot(s => { S.phones = s.exists ? (s.data()||{}) : {}; if(S.tab==="order") render(); }, err);
+    db.collection("vegan").orderBy("date","desc").limit(120).onSnapshot(q => { S.vegan = q.docs.map(x => ({id:x.id, ...x.data()})); if(S.sub === "vegan" || S.sub === "cash") render(); }, err);
     db.collection("vouchers").onSnapshot(q => { S.vouchers = q.docs.map(x => ({id:x.id, ...x.data()})); if(S.sub === "voucher") render(); }, err);
   }
   db.doc("unavail/main").onSnapshot(s => { S.unavail = s.exists ? (s.data()||{}) : {}; render(); }, err);

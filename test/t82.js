@@ -49,6 +49,7 @@ ok(await p.evaluate(id => !window.__store.get('vouchers/' + id).used, kid), 'els
 await p.click(`[data-act=vchUse][data-id="${kid}"]`); await p.waitForTimeout(200);
 ok(await p.evaluate(id => window.__store.get('vouchers/' + id).used === true, kid) && JSON.stringify(await names()) === '["Ábel","Zoltán"]', 'beváltva: kikerül az érvényesek közül');
 ok(/Beváltott/.test(await p.textContent('details')), 'a beváltottak külön, összecsukva');
+ok(await p.evaluate(id => { const v = window.__store.get('vouchers/' + id); return v.name === 'Kati' && v.what === '3 ingyen kávé' && v.phone === '' && v.by; }, kid), 'beváltás után a név, a szöveg és a felvevő megmarad az adatbázisban');
 await p.click('details summary'); await p.waitForTimeout(100); await openV(kid); await p.click(`[data-act=vchUndo][data-id="${kid}"]`); await p.waitForTimeout(200);
 ok(await p.evaluate(id => window.__store.get('vouchers/' + id).used === false, kid), 'visszaállítás: újra érvényes');
 // törlés (két koppintás)

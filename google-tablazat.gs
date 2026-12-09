@@ -2,8 +2,8 @@
 // Bemásolandó: Google Táblázat → Bővítmények → Apps Script. A KULCS értékét írd be az appba is.
 const KULCS = 'IDE_JON_A_KULCS';
 const LAP = 'Kasszazárás';
-const FEJ = ['Dátum', 'Nap', 'Kassza záró (Ft)', 'Kártya (Ft)', 'Kiadások (Ft)', 'Kiadások részletei', 'Kivét (Ft)', 'Kivét részletei', 'Készpénzes forgalom (Ft)', 'Teljes forgalom (Ft)', 'Rögzítette', 'Utolsó módosítás'];
-const MEZO = ['date', 'nap', 'close', 'card', 'exp', 'expList', 'wd', 'wdList', 'cashT', 'total', 'by', 'at'];
+const FEJ = ['Dátum', 'Nap', 'Kassza záró (Ft)', 'Kártya (Ft)', 'Kiadások (Ft)', 'Kiadások részletei', 'Kivét (Ft)', 'Kivét részletei', 'Készpénzes forgalom (Ft)', 'Teljes forgalom (Ft)', 'Rögzítette', 'Utolsó módosítás', 'Ebből Vegán Malac (Ft)', 'Piac Büfé forgalma (Ft)'];
+const MEZO = ['date', 'nap', 'close', 'card', 'exp', 'expList', 'wd', 'wdList', 'cashT', 'total', 'by', 'at', 'vm', 'buffe'];
 
 function doPost(e) {
   let d;
