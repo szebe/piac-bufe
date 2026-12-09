@@ -417,6 +417,12 @@ body.wide #app{max-width:1400px}
 .vch{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .vch .vchwhat{font-weight:700;color:var(--accent);margin:2px 0}
 .vch.used .vchwhat{color:var(--muted);text-decoration:line-through}
+.wbminis.vchgrid{grid-template-columns:repeat(auto-fill,minmax(135px,1fr))}
+.vchmini{min-height:64px}
+.vchmini .vchmn{font-size:1.05rem}
+.vchmini .vchwhat{color:var(--accent)}
+.vchopen .vch{border-top:0;padding-top:0}
+.vchopen{background:var(--surface);border:2px solid var(--accent);border-radius:12px;padding:10px 12px}
 .vchbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .wbminis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 .wbmini{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 10px;color:var(--fg);font:inherit;min-height:96px;cursor:pointer}
@@ -1335,8 +1341,8 @@ async function webBlockPhone(phone){ const k = phoneKey(phone), h = await webHas
 /* ---------- Voucherek: vendéglátás (ingyen étel, ital, kávé…) – szabad szöveg, név szerint vagy felvételi sorrendben ---------- */
 const VCH_QUICK = ["1 ingyen étel", "1 ingyen ital", "1 ingyen kávé", "1 ingyen hamburger", "1 ingyen hot dog"];
 const vchSort = () => ls.get("pb.vchSort") === "abc" ? "abc" : "time";
-function voucherView(){ const ro = isReadonly(), F = S.f, V = [...new Map((S.vouchers || []).map(v => [v.id, v])).values()], q = String(F.vchQ || "").trim().toLowerCase();
-  const match = v => !q || [v.name, v.what, v.phone].some(x => String(x || "").toLowerCase().includes(q));
+function voucherView(){ const ro = isReadonly(), F = S.f, V = [...new Map((S.vouchers || []).map(v => [v.id, v])).values()];
+  const match = () => true;
   const sorted = list => vchSort() === "abc" ? list.slice().sort((a, b) => String(a.name||"").localeCompare(String(b.name||""), "hu", {sensitivity:"base"})) : list.slice().sort((a, b) => (a.at||0) - (b.at||0));
   const act = sorted(V.filter(v => !v.used && match(v))), used = V.filter(v => v.used && match(v)).sort((a, b) => (b.usedAt||0) - (a.usedAt||0));
   const ed = F.vchEdit; // "new" vagy azonosító
@@ -1352,15 +1358,18 @@ function voucherView(){ const ro = isReadonly(), F = S.f, V = [...new Map((S.vou
       <div class="small muted">${tel ? `<a href="tel:${esc(tel)}">${esc(v.phone)}</a> · ` : ""}${v.used ? `beváltva ${esc(new Date(v.usedAt).toLocaleDateString("hu-HU"))}${v.usedBy ? " · " + esc(staffName(v.usedBy) || "") : ""}` : `felvette ${esc(staffName(v.by) || "")} · ${esc(new Date(v.at).toLocaleDateString("hu-HU"))}`}</div></div>
       ${ro ? "" : v.used ? `<button class="btn sm ghost" data-act="vchUndo" data-id="${esc(v.id)}">Visszaállítás</button>` : `<div class="vchbtns"><button class="btn sm pri" data-act="vchUse" data-id="${esc(v.id)}">${F.vchUseSure === v.id ? "Biztos? Koppints újra" : "Beváltás"}</button><button class="btn sm ghost" data-act="vchEditOpen" data-id="${esc(v.id)}">Szerk.</button><button class="btn sm ghost" data-act="vchDel" data-id="${esc(v.id)}" aria-label="${esc(v.name || "")} törlése">${F.vchDelSure === v.id ? "Törlöd?" : "✕"}</button></div>`}</div>
       ${ed === v.id ? form(v.id) : ""}`; };
+  // kis nézet (mint a Készül oszlopban): név + mit kap; koppintásra kinyílik a teljes sor a gombokkal
+  const mini = v => F.vchOpen === v.id || ed === v.id ? `<div class="wbopen vchopen">${row(v)}<button class="btn sm ghost" data-act="vchClose">▴ Összecsuk</button></div>`
+    : `<button class="wbmini vchmini" data-act="vchOpenOne" data-id="${esc(v.id)}" aria-label="${esc(v.name || "")} megnyitása"><b class="vchmn">${esc(v.name || "–")}</b><span class="wbmi vchwhat">${esc(v.what || "")}</span>${v.phone ? `<span class="wbmf"><span>📞 ${esc(v.phone)}</span></span>` : ""}</button>`;
   return header("Voucherek") + `<div class="stack"><div class="row" style="flex-wrap:wrap"><button class="btn ghost" data-act="vchBack">‹ Rendelések</button><span class="grow"></span>${ro || ed === "new" ? "" : `<button class="btn pri" data-act="vchNew">＋ Új voucher</button>`}</div>
     ${ed === "new" ? form("new") : ""}
     <section class="card" style="display:flex;flex-direction:column;gap:8px">
-      <div class="row" style="flex-wrap:wrap;gap:8px"><input id="vchQ" data-f="f.vchQ" data-rr="1" value="${esc(F.vchQ || "")}" placeholder="Keresés (név, szöveg, telefon)" style="flex:1;min-width:180px" autocomplete="off">
+      <div class="row" style="flex-wrap:wrap;gap:8px">
         <div class="seg peat" role="group" aria-label="Sorrend">${[["abc","Névsor"],["time","Felvétel sorrend"]].map(([k,l]) => `<button class="${vchSort()===k?"on":""}" aria-pressed="${vchSort()===k}" data-act="vchSortSet" data-k="${k}">${l}</button>`).join("")}</div></div>
       <h3 style="margin:4px 0 0">Érvényes <span class="muted small">${act.length}</span></h3>
-      ${act.length ? act.map(row).join("") : `<div class="muted small" style="padding:10px 4px">${q ? "Nincs találat." : "Még nincs voucher. Az ＋ Új voucher gombbal vehetsz fel."}</div>`}
+      ${act.length ? `<div class="wbminis vchgrid">${act.map(mini).join("")}</div>` : `<div class="muted small" style="padding:10px 4px">Még nincs voucher. Az ＋ Új voucher gombbal vehetsz fel.</div>`}
     </section>
-    ${used.length ? `<details class="card"><summary><b>Beváltott</b> <span class="muted small">${used.length}</span></summary>${used.map(row).join("")}</details>` : ""}
+    ${used.length ? `<details class="card" ${F.vchUsedOpen ? "open" : ""}><summary data-act="vchUsedT"><b>Beváltott</b> <span class="muted small">${used.length}</span></summary><div class="wbminis vchgrid" style="margin-top:8px">${used.map(mini).join("")}</div></details>` : ""}
   </div>`; }
 function loyView(){ const ro = isReadonly(), Q = S.loy;
   let h = header("Törzsvásárlói pecsét") + `<div class="stack"><button class="btn ghost" style="align-self:flex-start" data-act="loyBack">‹ Vissza</button>`;
@@ -2289,7 +2298,7 @@ function settingsView(){
 const cfgRef = "config/main";
 async function saveCfg(patch){ const next = Object.assign({}, S.cfg, patch); next.emails = staffEmails(next.staff); S.cfg = next; render(); await write(cfgRef, r => r.set(next)); }
 const RO_FIELDS = new Set(["cashDate","tempDate","f.pinIn2","f.pinA","f.pinB","f.pinTrust","f.lgEm","f.lgPw"]);
-const RO_OK = new Set(["dimToggle","preOpen","apkDl","tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","sortMode","celebDemo","cashWeek","stockStep","msgOpen","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
+const RO_OK = new Set(["vchOpen","vchBack","vchOpenOne","vchClose","vchUsedT","vchSortSet","dimToggle","preOpen","apkDl","tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","sortMode","celebDemo","cashWeek","stockStep","msgOpen","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
 const A = {
   async pultLoyFind(){ const Q = pultS(); try{ await pultLoySet(await loyResolve(Q.loyIn)); }catch(e){ toast(e.message || "Nem sikerült."); } },
   pultLoyScan(){ loyScanCb = ph => loyKey(ph).then(k => pultLoySet({ph, k, via: "qr"})); loyScanStart(); },
@@ -2405,6 +2414,9 @@ const A = {
   vchOpen(){ S.tab = "order"; S.sub = "voucher"; window.scrollTo(0,0); render(); },
   vchBack(){ S.sub = null; S.f.vchEdit = null; render(); },
   vchSortSet(d){ ls.set("pb.vchSort", d.k); render(); },
+  vchOpenOne(d){ S.f.vchOpen = d.id; render(); },
+  vchClose(){ S.f.vchOpen = null; S.f.vchEdit = null; render(); },
+  vchUsedT(d, e){ if(e && e.preventDefault) e.preventDefault(); S.f.vchUsedOpen = !S.f.vchUsedOpen; render(); },
   vchNew(){ Object.assign(S.f, {vchEdit: "new", vchName: undefined, vchWhat: undefined, vchPhone: undefined}); render(); setTimeout(() => { const e = $("#vchName"); if(e) e.focus(); }, 0); },
   vchEditOpen(d){ Object.assign(S.f, {vchEdit: d.id, vchName: undefined, vchWhat: undefined, vchPhone: undefined}); render(); },
   vchCancel(){ S.f.vchEdit = null; render(); },
