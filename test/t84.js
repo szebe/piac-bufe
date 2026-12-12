@@ -38,6 +38,7 @@ const pid = await p.evaluate(()=>S.purch[0] && S.purch[0].id);
 const pd = await p.evaluate(id => window.__store.get('purchases/' + id), pid);
 ok(pd && pd.total === 10600 && pd.bufe === 7000 && pd.vm === 3600 && pd.pay === 'kassza', 'mentve: 10 600 (büfé 7000, VM 3600), kasszából');
 ok(await p.evaluate(()=>S.items.find(i=>i.name==='Szalvéta').stock) === stock0 + 2, 'Készlet: Szalvéta +2 karton');
+ok(await p.evaluate(()=>{ const it = S.items.find(i=>i.name==='Szalvéta'); return it.cost === 2500 && it.costSrc === 'METRO Cegléd'; }), 'Készlet-ár: Szalvéta 2500 Ft/karton (METRO Cegléd)');
 const t = await p.evaluate(()=>today());
 const cd = await p.evaluate(d => window.__store.get('cash/' + d), t);
 ok(cd && cd.exp.some(e => e.pid === pid && e.amt === 10600 && e.vm === 3600), 'kasszazárás: kiadás 10 600 (VM 3600) bekerült');
@@ -49,8 +50,25 @@ ok(await p.evaluate(d => window.__store.get('cash/' + d).exp.some(e => e.pid && 
 // árnapló + második vásárlás drágább áron
 await p.evaluate(()=>{ A.goSub({sub:'purch'}); }); await p.waitForTimeout(100);
 await p.click('[data-act=pNew]'); await p.fill('#pSup', 'Lidl'); await p.fill('#pn_0', 'Szalvéta'); await p.fill('#pq_0', '1'); await p.fill('#pu_0', 'karton'); await p.fill('#pp_0', '2750');
+await p.click('#pn_0'); await p.evaluate(()=>render()); await p.waitForTimeout(100); ok(await p.isVisible('[data-act=pLink][data-i="0"]'), 'hasonló névnél felajánlja a Készlet-terméket'); await p.click('[data-act=pLink][data-i="0"]'); await p.waitForTimeout(100);
+ok(/Készlet-ár: 2\s?750 Ft\/karton[\s\S]*eddig 2\s?500/.test(await p.textContent('.pit')), 'előnézet: Készlet-ár 2750 (eddig 2500)');
 await p.click('[data-act=pPay][data-k=kartya]'); await p.click('[data-act=pSave]'); await p.waitForTimeout(400);
 ok(await p.evaluate(d => window.__store.get('cash/' + d).exp.length, t) === 1, 'kártyás fizetés nem kerül a kasszába');
+ok(await p.evaluate(()=>{ const it = S.items.find(i=>i.name==='Szalvéta'); return it.cost === 2750 && it.costSrc === 'Lidl' && it.costLog.length === 2; }), 'új beszerzés felülírja a Készlet-árat (2750), az előzmény megmarad');
+// régebbi dátumú beszerzés nem írja felül
+await p.click('[data-act=pTab][data-k=list]'); await p.click('[data-act=pNew]'); await p.fill('#pDate', '2026-01-05'); await p.fill('#pSup', 'Régi'); await p.fill('#pn_0', 'Szalvéta'); await p.fill('#pq_0', '1'); await p.fill('#pu_0', 'karton'); await p.fill('#pp_0', '1900');
+await p.evaluate(()=>{ S.pe.items[0].itemId = S.items.find(i=>i.name==='Szalvéta').id; S.pe.items[0].stockQty = ''; S.pe.pay = 'utalas'; render(); });
+await p.click('[data-act=pSave]'); await p.waitForTimeout(400);
+ok(await p.evaluate(()=>S.items.find(i=>i.name==='Szalvéta').cost) === 2750, 'régebbi beszerzés nem írja felül az újabb árat');
+const oldId = await p.evaluate(()=>S.purch.find(x=>x.supplier==='Régi').id); await p.click(`[data-act=pOpen][data-id="${oldId}"]`); await p.click('[data-act=pDel]'); await p.click('[data-act=pDel]'); await p.waitForTimeout(400);
+// kézi ár a Készletben
+await p.evaluate(()=>{ const it = S.items.find(i=>i.name==='Szalvéta'); S.tab='stock'; S.invTab='stock'; S.sub=null; S.openItem = it.id; render(); }); await p.waitForTimeout(150);
+const sid = await p.evaluate(()=>S.items.find(i=>i.name==='Szalvéta').id);
+ok(await p.isVisible(`[id="e_${sid}.cost"]`) && /Lidl/.test(await p.textContent('.item.open')), 'Készlet: ár mező, „Utoljára: Lidl”');
+await p.fill(`[id="e_${sid}.cost"]`, '2600'); await p.click(`[data-act=itemUpdate][data-id="${sid}"]`); await p.waitForTimeout(300);
+ok(await p.evaluate(id => { const v = window.__store.get('items/' + id); return v.cost === 2600 && v.costSrc === 'kézzel' && v.costLog[0].p === 2600; }, sid), 'kézi ár mentve, naplózva');
+ok(/2600 Ft\/karton|2\s?600 Ft\/karton/.test(await p.textContent('#itemList')), 'a listában az admin látja az árat');
+await p.evaluate(()=>{ S.tab='more'; A.goSub({sub:'purch'}); });
 await p.click('[data-act=pTab][data-k=price]'); await p.waitForTimeout(100);
 ok(/Szalvéta[\s\S]*2750|Szalvéta[\s\S]*2\s?750/.test(await p.textContent('#app')) && /▲ \+10%/.test(await p.textContent('#app')), 'Árak: Szalvéta 2750/karton, ▲ +10%');
 await p.click('[data-act=pPriceOpen]'); await p.waitForTimeout(100);
@@ -58,10 +76,11 @@ await p.screenshot({path: __dirname + '/../shot84b.png', fullPage: true});
 // szerkesztés: szalvéta 2 → 3 karton
 await p.click('[data-act=pTab][data-k=list]'); await p.click(`[data-act=pOpen][data-id="${pid}"]`); await p.waitForTimeout(100);
 await p.fill('#psq_0', '3'); await p.fill('#pq_0', '3'); await p.click('[data-act=pSave]'); await p.waitForTimeout(400);
-ok(await p.evaluate(()=>S.items.find(i=>i.name==='Szalvéta').stock) === stock0 + 3, 'szerkesztés: a készlet csak a különbséggel nő (+1)');
+ok(await p.evaluate(()=>S.items.find(i=>i.name==='Szalvéta').stock) === stock0 + 4, 'szerkesztés: a készlet csak a különbséggel nő (+1)');
+ok(await p.evaluate(()=>S.items.find(i=>i.name==='Szalvéta').cost) === 2600, 'a korábbi beszerzés javítása nem írja felül a későbbi (kézi) árat');
 // törlés: készlet és kassza vissza
 await p.click(`[data-act=pOpen][data-id="${pid}"]`); await p.click('[data-act=pDel]'); await p.click('[data-act=pDel]'); await p.waitForTimeout(500);
-ok(await p.evaluate(()=>S.items.find(i=>i.name==='Szalvéta').stock) === stock0 && !(await p.evaluate(id => window.__store.get('purchases/' + id), pid)), 'törlés: készlet visszaáll, beszerzés törölve');
+ok(await p.evaluate(()=>S.items.find(i=>i.name==='Szalvéta').stock) === stock0 + 1 && !(await p.evaluate(id => window.__store.get('purchases/' + id), pid)), 'törlés: készlet visszaáll, beszerzés törölve');
 ok(await p.evaluate(d => window.__store.get('cash/' + d).exp.filter(e => e.pid).length, t) === 0, 'törlés: a kasszás kiadás is kikerül');
 // PDF
 await p.click('[data-act=pTab][data-k=list]').catch(()=>{}); fs.writeFileSync('/tmp/szla.pdf', '%PDF-1.4 teszt');
