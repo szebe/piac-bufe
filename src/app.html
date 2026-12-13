@@ -215,6 +215,14 @@ body.incall.wide .pcart{top:58px}
 .thread .reply.mine{background:var(--accent-soft)}
 .thread .replyin textarea{min-height:44px;resize:vertical}
 .msgcard .txt{font-weight:700;white-space:pre-wrap;word-break:break-word}
+.msgrow.open .msgcard{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.msgpanel{background:var(--danger);color:#fff;border-radius:0 0 var(--r) var(--r);margin-top:-4px;padding:8px 12px 12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid rgba(255,255,255,.45)}
+.msgpanel .reply{background:rgba(255,255,255,.92);color:#2a1210;border-radius:10px;padding:6px 10px}
+.msgpanel textarea{width:100%;box-sizing:border-box;background:#fff;color:#2a1210;border:0;border-radius:10px;padding:10px 12px;min-height:60px;resize:vertical;font:inherit}
+.msgpanel .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.msgpanel .btn.send{background:#1a1f1d;border-color:#1a1f1d;color:#fff}
+.msgpanel .btn.close{background:#7f1610;border:2px solid #fff;color:#fff}
+.msgpanel .lnk{color:#fff;align-self:flex-start}
 .wallbtn{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:var(--accent-soft);color:var(--accent);border-radius:var(--r);padding:12px 14px;font:inherit;font-weight:700;text-align:left;min-height:48px}
 .day.empty{border-color:var(--danger);border-width:2px}
 .item{display:flex;flex-direction:column;gap:10px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
@@ -1744,7 +1752,7 @@ function homeViewInner(){
     ${(()=>{ if(cashClosedToday()) return ""; const tc = S.cash.find(x=>x.date===today()), ex = (tc && tc.exp) || [], sum = ex.reduce((a,e)=>a+num(e.amt),0), wd = (tc && tc.wd) || [], wsum = wd.reduce((a,e)=>a+num(e.amt),0);
       const tile = (t, n, v, act, lbl) => `<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div style="display:flex;align-items:baseline;justify-content:space-between;gap:6px"><b>${t}</b><span class="small muted" style="white-space:nowrap">${n ? ft(v) : "–"}</span></div><button class="btn sm pri" style="width:100%" data-act="${act}">${lbl}</button></div>`;
       return `<section class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${tile("Kiadás", ex.length, sum, "homeExp", "+ Kiadás")}${tile("Pénzkivét", wd.length, wsum, "homeWd", "+ Pénzkivét")}</section>`; })()}
-    ${(()=>{ if(isReadonly()) return ""; const pend = liveMsgs().filter(m=>!Object.keys(m.okBy||{}).length); if(!pend.length) return ""; return `<div class="msgwrap"><button class="msgnew" data-act="msgNew" aria-label="Új üzenet írása">+</button><div class="msgcol">${pend.map(m=>`<div class="msgrow"><button class="msgcard" data-act="msgOpen" data-id="${esc(m.id)}"><span class="meta">${esc(staffName(m.by))}, ${m.showFrom?fmtDay(m.showFrom).split(",")[0]:tsLabel(m.at)}</span><span class="txt">${esc(m.text)}</span>${(m.replies||[]).length ? `<span class="meta">💬 ${(m.replies||[]).length} válasz · ${esc(staffName(m.replies[m.replies.length-1].by))}: ${esc(String(m.replies[m.replies.length-1].text).slice(0, 60))}${String(m.replies[m.replies.length-1].text).length > 60 ? "…" : ""}</span>` : `<span class="meta">Koppints a válaszhoz</span>`}</button><button class="msgok" data-act="msgOk" data-id="${esc(m.id)}" aria-label="Elolvastam, levétel a főoldalról">OK</button></div>`).join("")}</div></div>`; })()}
+    ${(()=>{ if(isReadonly()) return ""; const pend = liveMsgs().filter(m=>!Object.keys(m.okBy||{}).length); if(!pend.length) return ""; return `<div class="msgwrap"><button class="msgnew" data-act="msgNew" aria-label="Új üzenet írása">+</button><div class="msgcol">${pend.map(m=>{ const open = S.homeMsg === m.id; return `<div class="msgrow${open ? " open" : ""}"><button class="msgcard" data-act="msgOpen" data-id="${esc(m.id)}" aria-expanded="${open}"><span class="meta">${esc(staffName(m.by))}, ${m.showFrom?fmtDay(m.showFrom).split(",")[0]:tsLabel(m.at)}</span><span class="txt">${esc(m.text)}</span>${open ? `<span class="meta">Koppints az összecsukáshoz ▴</span>` : (m.replies||[]).length ? `<span class="meta">💬 ${(m.replies||[]).length} válasz · ${esc(staffName(m.replies[m.replies.length-1].by))}: ${esc(String(m.replies[m.replies.length-1].text).slice(0, 60))}${String(m.replies[m.replies.length-1].text).length > 60 ? "…" : ""}</span>` : `<span class="meta">Koppints a válaszhoz ▾</span>`}</button><button class="msgok" data-act="msgOk" data-id="${esc(m.id)}" aria-label="Elolvastam, levétel a főoldalról">OK</button></div>${open ? msgHomePanel(m) : ""}`; }).join("")}</div></div>`; })()}
     ${isReadonly() || liveMsgs().some(m=>!Object.keys(m.okBy||{}).length) ? "" : `<section class="card"><div class="row"><button class="namebtn grow" style="text-decoration:none;color:var(--fg);font:600 1.05rem var(--display)" data-act="goSub" data-sub="msgs">Üzenőfal</button><button class="btn sm pri" data-act="msgNew">+ Új</button></div></section>`}
     ${notes.join("")}
     ${!S.soundOn ? `<div class="note w"><span class="grow">Kapcsold be a hangot, hogy az emlékeztető megszólaljon</span><button class="btn sm warn" data-act="sound">Bekapcsol</button></div>` : ""}
@@ -2488,6 +2496,12 @@ function tempView(){
   </div>`;
 }
 
+// főoldal: a kinyitott üzenet alatt a válaszok, a válaszmező, Küldés és piros Lezárás
+function msgHomePanel(m){ const R = m.replies || [];
+  return `<div class="msgpanel" id="hm_${esc(m.id)}">${R.length ? R.map(r => `<div class="reply"><span class="small"><b>${esc(staffName(r.by) || "")}</b> · ${tsLabel(r.at)}</span><div style="white-space:pre-wrap;word-break:break-word">${esc(r.text)}</div></div>`).join("") : `<div class="small">Még nincs válasz.</div>`}
+    <textarea id="re_${esc(m.id)}" data-f="f.re_${esc(m.id)}" rows="2" aria-label="Válasz" placeholder="Írd ide a válaszod…">${esc(S.f["re_" + m.id] || "")}</textarea>
+    <div class="btns"><button class="btn send" data-act="msgReply" data-id="${esc(m.id)}">Küldés</button><button class="btn close" data-act="msgOk" data-id="${esc(m.id)}">Lezárás</button></div>
+    <button class="lnk small" data-act="msgWall" data-id="${esc(m.id)}">Megnyitás az Üzenőfalon</button></div>`; }
 // válaszok az üzenetre (mindenki látja); amíg nincs lezárva (OK), bárki válaszolhat
 function msgThread(m){ const R = m.replies || [], closed = Object.keys(m.okBy || {}).length > 0, ro = isReadonly();
   return `<div class="thread">${R.map(r => `<div class="reply ${r.by === S.me ? "mine" : ""}"><span class="small"><b>${esc(staffName(r.by) || "")}</b> · <span class="muted">${tsLabel(r.at)}</span></span><div style="white-space:pre-wrap;word-break:break-word">${esc(r.text)}</div></div>`).join("")}
@@ -2606,7 +2620,7 @@ function settingsView(){
 const cfgRef = "config/main";
 async function saveCfg(patch){ const next = Object.assign({}, S.cfg, patch); next.emails = staffEmails(next.staff); S.cfg = next; render(); await write(cfgRef, r => r.set(next)); }
 const RO_FIELDS = new Set(["cashDate","tempDate","f.pinIn2","f.pinA","f.pinB","f.pinTrust","f.lgEm","f.lgPw"]);
-const RO_OK = new Set(["vchOpen","vchBack","vchOpenOne","vchClose","vchUsedT","vchSortSet","dimToggle","preOpen","apkDl","tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","sortMode","celebDemo","cashWeek","stockStep","msgOpen","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
+const RO_OK = new Set(["vchOpen","vchBack","vchOpenOne","vchClose","vchUsedT","vchSortSet","dimToggle","preOpen","apkDl","tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","sortMode","celebDemo","cashWeek","stockStep","msgOpen","msgWall","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
 const A = {
   async pultLoyFind(){ const Q = pultS(); try{ await pultLoySet(await loyResolve(Q.loyIn)); }catch(e){ toast(e.message || "Nem sikerült."); } },
   pultLoyScan(){ loyScanCb = ph => loyKey(ph).then(k => pultLoySet({ph, k, via: "qr"})); loyScanStart(); },
@@ -3146,9 +3160,10 @@ const A = {
     catch(e){ toast("Nem sikerült elküldeni."); }
     setTimeout(() => { const el = $("#" + k); if(el) el.focus(); }, 0); },
   msgNew(){ S.tab="more"; S.sub="msgs"; S.f.msgEdit=null; window.scrollTo(0,0); render(); markRead(); setTimeout(()=>{ const el=$("#msgText"); el && el.focus(); },0); },
-  async msgOk(d){ const m = S.msgs.find(x=>x.id===d.id); if(!m) return; const t = Date.now(); m.okBy = Object.assign({}, m.okBy, {[S.me]:t}); m.readBy = Object.assign({}, m.readBy, {[S.me]:(m.readBy||{})[S.me]||t}); render();
+  async msgOk(d){ const m = S.msgs.find(x=>x.id===d.id); if(!m) return; const t = Date.now(); if(S.homeMsg === d.id) S.homeMsg = null; m.okBy = Object.assign({}, m.okBy, {[S.me]:t}); m.readBy = Object.assign({}, m.readBy, {[S.me]:(m.readBy||{})[S.me]||t}); render();
     await write("messages/"+d.id, r=>r.update({okBy:{[S.me]:t}, readBy:{[S.me]:m.readBy[S.me]}})); toast("Levéve a főoldalról, az Üzenőfalon megtalálod."); },
-  msgOpen(d){ S.tab="more"; S.sub="msgs"; S.f.msgEdit=null; S.f.delConfirm=null; render(); markRead(); setTimeout(()=>{ const el=document.getElementById("msg_"+d.id); el && el.scrollIntoView({block:"center"}); },0); },
+  msgOpen(d){ if(S.tab !== "home"){ return A.msgWall(d); } S.homeMsg = S.homeMsg === d.id ? null : d.id; render(); if(S.homeMsg){ markRead(); setTimeout(()=>{ const el=document.getElementById("hm_"+d.id); el && el.scrollIntoView({block:"nearest", behavior:"smooth"}); },30); } },
+  msgWall(d){ S.homeMsg=null; S.tab="more"; S.sub="msgs"; S.f.msgEdit=null; S.f.delConfirm=null; render(); markRead(); setTimeout(()=>{ const el=document.getElementById("msg_"+d.id); el && el.scrollIntoView({block:"center"}); },0); },
   msgEditStart(d){ const m = S.msgs.find(x=>x.id===d.id); S.f.msgEdit = d.id; S.f.msgEditText = m ? m.text : ""; render(); setTimeout(()=>{ const el=$("#msgEditText"); el && el.focus(); },0); },
   msgCancelEdit(){ S.f.msgEdit=null; delete S.f.msgEditText; render(); },
   async msgSaveEdit(d){ const m = S.msgs.find(x=>x.id===d.id); const t = (S.f.msgEditText||"").trim(); if(!m) return; if(!t) return toast("Az üzenet nem lehet üres. Törléshez használd a Törlés gombot.");

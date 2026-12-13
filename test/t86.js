@@ -11,8 +11,8 @@ await p.evaluate(()=>{ S.alarmFor=null; S.snooze[INV_ID()]=Date.now()+1e7; rende
 await p.evaluate(()=>A.msgNew()); await p.fill('#msgText', 'Holnap később jön a pék'); await p.click('[data-act=msgPost]'); await p.waitForTimeout(300);
 const id = await p.evaluate(()=>S.msgs.find(m=>m.text==='Holnap később jön a pék').id);
 ok(/Koppints a válaszhoz/.test(await p.textContent('.msgcard')), 'főoldal: „Koppints a válaszhoz”');
-await p.click(`.msgcard[data-id="${id}"]`); await p.waitForTimeout(200);
-ok(await p.isVisible(`#re_${id}`), 'koppintásra az Üzenőfalon ott a válasz mező');
+await p.evaluate(id=>A.msgWall({id}), id); await p.waitForTimeout(200);
+ok(await p.isVisible(`#re_${id}`), 'az Üzenőfalon ott a válasz mező');
 await p.fill(`#re_${id}`, 'Rendben, megvárom'); await p.click(`[data-act=msgReply][data-id="${id}"]`); await p.waitForTimeout(300);
 ok(await p.evaluate(id => { const m = window.__store.get('messages/' + id); return m.replies && m.replies.length === 1 && m.replies[0].text === 'Rendben, megvárom' && m.text === 'Holnap később jön a pék'; }, id), 'válasz mentve, az eredeti üzenet megmaradt');
 // másik munkatárs válasza (párhuzamos): ne vesszen el
