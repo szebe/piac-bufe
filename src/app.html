@@ -210,6 +210,10 @@ body.incall.wide .pcart{top:58px}
 .msgrow .msgcard .txt{line-height:1.3}
 .msgcol{gap:4px!important}
 .msgcard .meta{font-size:.8rem;opacity:.9}
+.thread{display:flex;flex-direction:column;gap:6px;margin-top:4px;padding-left:10px;border-left:3px solid var(--line)}
+.thread .reply{background:var(--surface2);border-radius:10px;padding:6px 10px}
+.thread .reply.mine{background:var(--accent-soft)}
+.thread .replyin textarea{min-height:44px;resize:vertical}
 .msgcard .txt{font-weight:700;white-space:pre-wrap;word-break:break-word}
 .wallbtn{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:var(--accent-soft);color:var(--accent);border-radius:var(--r);padding:12px 14px;font:inherit;font-weight:700;text-align:left;min-height:48px}
 .day.empty{border-color:var(--danger);border-width:2px}
@@ -1740,7 +1744,7 @@ function homeViewInner(){
     ${(()=>{ if(cashClosedToday()) return ""; const tc = S.cash.find(x=>x.date===today()), ex = (tc && tc.exp) || [], sum = ex.reduce((a,e)=>a+num(e.amt),0), wd = (tc && tc.wd) || [], wsum = wd.reduce((a,e)=>a+num(e.amt),0);
       const tile = (t, n, v, act, lbl) => `<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div style="display:flex;align-items:baseline;justify-content:space-between;gap:6px"><b>${t}</b><span class="small muted" style="white-space:nowrap">${n ? ft(v) : "–"}</span></div><button class="btn sm pri" style="width:100%" data-act="${act}">${lbl}</button></div>`;
       return `<section class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${tile("Kiadás", ex.length, sum, "homeExp", "+ Kiadás")}${tile("Pénzkivét", wd.length, wsum, "homeWd", "+ Pénzkivét")}</section>`; })()}
-    ${(()=>{ if(isReadonly()) return ""; const pend = liveMsgs().filter(m=>!Object.keys(m.okBy||{}).length); if(!pend.length) return ""; return `<div class="msgwrap"><button class="msgnew" data-act="msgNew" aria-label="Új üzenet írása">+</button><div class="msgcol">${pend.map(m=>`<div class="msgrow"><button class="msgcard" data-act="msgOpen" data-id="${esc(m.id)}"><span class="meta">${esc(staffName(m.by))}, ${m.showFrom?fmtDay(m.showFrom).split(",")[0]:tsLabel(m.at)}</span><span class="txt">${esc(m.text)}</span></button><button class="msgok" data-act="msgOk" data-id="${esc(m.id)}" aria-label="Elolvastam, levétel a főoldalról">OK</button></div>`).join("")}</div></div>`; })()}
+    ${(()=>{ if(isReadonly()) return ""; const pend = liveMsgs().filter(m=>!Object.keys(m.okBy||{}).length); if(!pend.length) return ""; return `<div class="msgwrap"><button class="msgnew" data-act="msgNew" aria-label="Új üzenet írása">+</button><div class="msgcol">${pend.map(m=>`<div class="msgrow"><button class="msgcard" data-act="msgOpen" data-id="${esc(m.id)}"><span class="meta">${esc(staffName(m.by))}, ${m.showFrom?fmtDay(m.showFrom).split(",")[0]:tsLabel(m.at)}</span><span class="txt">${esc(m.text)}</span>${(m.replies||[]).length ? `<span class="meta">💬 ${(m.replies||[]).length} válasz · ${esc(staffName(m.replies[m.replies.length-1].by))}: ${esc(String(m.replies[m.replies.length-1].text).slice(0, 60))}${String(m.replies[m.replies.length-1].text).length > 60 ? "…" : ""}</span>` : `<span class="meta">Koppints a válaszhoz</span>`}</button><button class="msgok" data-act="msgOk" data-id="${esc(m.id)}" aria-label="Elolvastam, levétel a főoldalról">OK</button></div>`).join("")}</div></div>`; })()}
     ${isReadonly() || liveMsgs().some(m=>!Object.keys(m.okBy||{}).length) ? "" : `<section class="card"><div class="row"><button class="namebtn grow" style="text-decoration:none;color:var(--fg);font:600 1.05rem var(--display)" data-act="goSub" data-sub="msgs">Üzenőfal</button><button class="btn sm pri" data-act="msgNew">+ Új</button></div></section>`}
     ${notes.join("")}
     ${!S.soundOn ? `<div class="note w"><span class="grow">Kapcsold be a hangot, hogy az emlékeztető megszólaljon</span><button class="btn sm warn" data-act="sound">Bekapcsol</button></div>` : ""}
@@ -2484,6 +2488,11 @@ function tempView(){
   </div>`;
 }
 
+// válaszok az üzenetre (mindenki látja); amíg nincs lezárva (OK), bárki válaszolhat
+function msgThread(m){ const R = m.replies || [], closed = Object.keys(m.okBy || {}).length > 0, ro = isReadonly();
+  return `<div class="thread">${R.map(r => `<div class="reply ${r.by === S.me ? "mine" : ""}"><span class="small"><b>${esc(staffName(r.by) || "")}</b> · <span class="muted">${tsLabel(r.at)}</span></span><div style="white-space:pre-wrap;word-break:break-word">${esc(r.text)}</div></div>`).join("")}
+    ${closed ? `<div class="small muted">🔒 Lezárva – erre az üzenetre már nem lehet válaszolni.</div>` : ro ? "" : `<div class="row replyin"><textarea id="re_${esc(m.id)}" data-f="f.re_${esc(m.id)}" rows="1" placeholder="Válasz mindenkinek…" style="flex:1;min-width:0">${esc(S.f["re_" + m.id] || "")}</textarea><button class="btn pri" data-act="msgReply" data-id="${esc(m.id)}">Küldés</button></div>
+      <button class="btn sm ghost" style="align-self:flex-start" data-act="msgOk" data-id="${esc(m.id)}">✓ Lezárás (levétel a főoldalról)</button>`}</div>`; }
 function msgsView(){
   const live = liveMsgs(), gone = S.msgs.filter(m=>m.deleted);
   const log = [];
@@ -2500,6 +2509,7 @@ function msgsView(){
     ${(m.edits||[]).length?`<div class="small muted">Módosította: ${esc(staffName(m.edits[m.edits.length-1].by))}, ${tsLabel(m.edits[m.edits.length-1].at)}</div>`:""}
     ${Object.keys(m.okBy||{}).length?`<div class="small muted">OK-t nyomott: ${Object.entries(m.okBy).sort((a,b)=>a[1]-b[1]).map(([id,t])=>`${esc(staffName(id))} (${tsLabel(t)})`).join(", ")}</div>`:""}
     <div class="small muted">Olvasta: ${readers.length?readers.map(id=>esc(staffName(id))).join(", "):"még senki"}${notRead.length?` · Nem olvasta: ${notRead.map(s=>esc(s.name)).join(", ")}`:""}</div>
+    ${msgThread(m)}
     ${editing?"":`<div class="row"><button class="btn sm" data-act="msgEditStart" data-id="${esc(m.id)}">Módosítás</button><button class="btn sm dng" data-act="msgDel" data-id="${esc(m.id)}">${S.f.delConfirm===m.id?"Biztosan törlöd?":"Törlés"}</button></div>`}
     </section>`; }).join(""):`<div class="card"><div class="empty">Nincs üzenet a falon.</div></div>`}
   ${log.length?`<section class="card"><h3>Napló</h3><div class="list">${log.slice(0,40).map(l=>`<div class="li"><span class="grow small">${esc(l.txt)}</span><span class="small muted">${tsLabel(l.at)}</span></div>`).join("")}</div></section>`:""}
@@ -3128,6 +3138,13 @@ const A = {
   async msgDel(d){ if(S.f.delConfirm!==d.id){ S.f.delConfirm=d.id; return render(); } S.f.delConfirm=null;
     const m = S.msgs.find(x=>x.id===d.id); if(!m) return; Object.assign(m, {deleted:true, deletedBy:S.me, deletedAt:Date.now()}); render();
     await write("messages/"+d.id, r=>r.update({deleted:true, deletedBy:S.me, deletedAt:Date.now()})); toast("Üzenet törölve, a naplóban megmarad."); },
+  async msgReply(d){ const k = "re_" + d.id, t = String(S.f[k] || ($("#" + k) || {}).value || "").trim(); if(!t) return toast("Írd be a választ.");
+    const m = S.msgs.find(x => x.id === d.id); if(!m) return; if(Object.keys(m.okBy || {}).length) return toast("Ez az üzenetsor már le van zárva.");
+    const r = {by: S.me, at: Date.now(), text: t.slice(0, 1000)}; m.replies = [...(m.replies || []), r]; delete S.f[k]; render();
+    // a többiek újra olvasatlannak látják; a friss dokumentumhoz fűzzük, hogy az egyszerre írók ne írják felül egymást
+    try{ await write("messages/" + d.id, async ref => { const s = await ref.get(), cur = s.exists ? (s.data().replies || []) : []; await ref.update({replies: [...cur.filter(x => !(x.by === r.by && x.at === r.at)), r], readBy: {[S.me]: r.at}}); }); }
+    catch(e){ toast("Nem sikerült elküldeni."); }
+    setTimeout(() => { const el = $("#" + k); if(el) el.focus(); }, 0); },
   msgNew(){ S.tab="more"; S.sub="msgs"; S.f.msgEdit=null; window.scrollTo(0,0); render(); markRead(); setTimeout(()=>{ const el=$("#msgText"); el && el.focus(); },0); },
   async msgOk(d){ const m = S.msgs.find(x=>x.id===d.id); if(!m) return; const t = Date.now(); m.okBy = Object.assign({}, m.okBy, {[S.me]:t}); m.readBy = Object.assign({}, m.readBy, {[S.me]:(m.readBy||{})[S.me]||t}); render();
     await write("messages/"+d.id, r=>r.update({okBy:{[S.me]:t}, readBy:{[S.me]:m.readBy[S.me]}})); toast("Levéve a főoldalról, az Üzenőfalon megtalálod."); },
