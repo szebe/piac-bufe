@@ -414,6 +414,7 @@ body.wide #app{max-width:1400px}
 .pchip.no.on{background:var(--danger);border-color:var(--danger);text-decoration:line-through}
 .wbcol{background:var(--surface2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:10px}
 .wbcol h3{margin:2px 4px;display:flex;align-items:center;gap:8px}
+.pill.vmtag{background:rgba(127,176,127,.18);color:#2F6B2F}
 .pit{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .pit.vm{border-color:#7FB07F;background:rgba(127,176,127,.13)}
 .pit .pnums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -1861,11 +1862,62 @@ function personCalView(){
 }
 
 /* ----- stock ----- */
+/* ---------- Raktárak: Árpád utcai és Nyúl utcai raktár (a büfé és a Vegán Malac közös raktárai) ----------
+   items/<id>.wh = {arpad: menny., nyul: menny.} – a kulcs megléte = a tétel szerepel abban a raktárban.
+   whOnly: true → csak raktári tétel (a büfé listáiban, leltárában, riasztásaiban nem jelenik meg); own: "v" → Vegán Malac tétele.
+   A büfé készlete (stock) változatlanul működik; „Áthozás a büfébe” a raktárból a büfé készletébe tesz át. */
+const WH = [["arpad", "Árpád utcai raktár", "Árpád u."], ["nyul", "Nyúl utcai raktár", "Nyúl u."]];
+const whName = (k, short) => k === "bufe" || !k ? "Büfé" : ((WH.find(w => w[0] === k) || [k, k, k])[short ? 2 : 1]);
+const allItems = () => [...(S.items || []), ...(S.whItems || [])];
+const whQ = (it, k) => Math.round(num(((it && it.wh) || {})[k]) * 100) / 100;
+const inWh = (it, k) => !!(it && it.wh && Object.prototype.hasOwnProperty.call(it.wh, k));
+function whView(){ const loc = S.whLoc || "arpad", adm = isAdmin(), ro = isReadonly();
+  const seg = `<div class="seg peat" role="tablist" aria-label="Raktár">${[...WH.map(w => [w[0], w[2]]), ["sum", "Összesítő"]].map(([k, l]) => `<button role="tab" class="${loc===k?"on":""}" aria-selected="${loc===k}" data-act="whLoc" data-k="${k}">${l}</button>`).join("")}</div>`;
+  if(loc === "sum"){ const list = allItems().filter(it => WH.some(w => inWh(it, w[0]))).sort((a, b) => a.name.localeCompare(b.name, "hu"));
+    let val = 0;
+    const rows = list.map(it => { const b = it.whOnly ? null : num(it.stock), q = WH.map(w => whQ(it, w[0])), tot = (b || 0) + q.reduce((a, x) => a + x, 0); if(adm && num(it.cost) > 0) val += tot * num(it.cost);
+      return `<tr><td><b>${esc(it.name)}</b>${it.own === "v" ? ' <span class="pill vmtag">🌱 VM</span>' : ""}</td><td class="r">${b == null ? "–" : fmtN(b)}</td>${q.map(x => `<td class="r">${fmtN(x)}</td>`).join("")}<td class="r"><b>${fmtN(tot)}</b> <span class="small muted">${esc(U(it))}</span></td></tr>`; }).join("");
+    return seg + `<section class="card" style="overflow-x:auto">${list.length ? `<table class="tbl"><thead><tr><th>Tétel</th><th class="r">Büfé</th>${WH.map(w => `<th class="r">${esc(w[2])}</th>`).join("")}<th class="r">Összesen</th></tr></thead><tbody>${rows}</tbody></table>
+      ${adm && val ? `<div class="row" style="margin-top:8px"><span class="grow">Teljes készletérték (beszerzési áron)</span><b>${ft(Math.round(val))}</b></div>` : ""}` : `<div class="muted small">Még nincs tétel a raktárakban.</div>`}</section>`; }
+  const list = allItems().filter(it => inWh(it, loc)).sort((a, b) => a.name.localeCompare(b.name, "hu"));
+  let val = 0; list.forEach(it => { if(num(it.cost) > 0) val += whQ(it, loc) * num(it.cost); });
+  const other = WH.find(w => w[0] !== loc)[0];
+  const row = it => { const q = whQ(it, loc), open = S.f.whOpen === it.id;
+    return `<div class="item ${open ? "open" : ""}"><div class="head" data-act="whOpen" data-id="${esc(it.id)}" role="button" tabindex="0" aria-expanded="${open}" style="cursor:pointer"><span class="grow"><b>${esc(it.name)}</b>${it.own === "v" ? ' <span class="pill vmtag">🌱 VM</span>' : ""}${it.whOnly ? "" : ` <span class="small muted">· büfében ${fmtN(it.stock||0)}</span>`}</span>
+      <span class="num" style="text-align:right"><b>${fmtN(q)} ${esc(U(it))}</b>${adm && num(it.cost) > 0 ? `<br><span class="small muted">${ft(it.cost)}/${esc(U(it))}</span>` : ""}</span><span class="chev" aria-hidden="true">›</span></div>
+      ${open ? `<div class="stack" style="gap:8px;padding:6px 0">
+        ${ro ? "" : `<label class="qsel"><span>Raktárban: ${fmtN(q)} ${esc(U(it))}</span><span aria-hidden="true">▾</span><select id="whq_${esc(it.id)}" data-whq="${esc(it.id)}" data-loc="${loc}" aria-label="Raktári mennyiség módosítása">${qtyOptions({...it, stock: q})}</select></label>
+        <div class="row" style="flex-wrap:wrap;gap:6px"><input id="whn_${esc(it.id)}" type="number" inputmode="decimal" min="0" step="any" data-f="f.whN" value="${esc(S.f.whN ?? "")}" placeholder="Menny." style="width:96px">
+          ${it.whOnly ? "" : `<button class="btn sm pri" data-act="whMove" data-id="${esc(it.id)}" data-to="bufe">→ Büfébe</button>`}
+          <button class="btn sm ghost" data-act="whMove" data-id="${esc(it.id)}" data-to="${other}">→ ${esc(whName(other, true))}</button>
+          <button class="btn sm ghost" data-act="whMove" data-id="${esc(it.id)}" data-to="in">＋ Beérkezett</button></div>
+        <div class="small muted">Írd be a mennyiséget, majd válaszd: átviszed a büfébe / a másik raktárba, vagy új áru érkezett ide.</div>
+        ${q ? "" : `<button class="btn sm ghost" data-act="whRemove" data-id="${esc(it.id)}">${S.f.whRemSure === it.id ? "Biztosan leveszed a listáról?" : "Levétel erről a raktárlistáról"}</button>`}`}
+      </div>` : ""}</div>`; };
+  const cand = allItems().filter(it => !inWh(it, loc)).sort((a, b) => a.name.localeCompare(b.name, "hu"));
+  return seg + `<section class="card">${list.length ? `<div class="list">${list.map(row).join("")}</div>` : `<div class="muted small">Még nincs tétel ebben a raktárban.</div>`}
+      ${adm && val ? `<div class="row" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><span class="grow">Raktár értéke (beszerzési áron)</span><b>${ft(Math.round(val))}</b></div>` : ""}</section>
+    ${ro ? "" : `<section class="card" style="display:flex;flex-direction:column;gap:8px"><h3 style="margin:0">＋ Tétel hozzáadása: ${esc(whName(loc))}</h3>
+      <label class="field"><span>Meglévő tétel</span><select id="whAddSel" data-f="f.whAddSel"><option value="">– válassz –</option>${cand.map(it => `<option value="${esc(it.id)}" ${S.f.whAddSel === it.id ? "selected" : ""}>${esc(it.name)} (${esc(U(it))})</option>`).join("")}</select></label>
+      <div class="small muted">vagy új, csak raktári tétel (pl. a Vegán Malac alapanyaga):</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px"><input id="whNewName" data-f="f.whNewName" value="${esc(S.f.whNewName || "")}" placeholder="Új tétel neve" style="flex:2;min-width:140px" autocomplete="off">
+        <select id="whNewUnit" data-f="f.whNewUnit" style="width:100px">${UNITS.map(u => `<option value="${u}" ${(S.f.whNewUnit || "db") === u ? "selected" : ""}>${u}</option>`).join("")}</select>
+        <div class="seg peat sm" role="group" aria-label="Kié">${[["b","Büfé"],["v","🌱 VM"]].map(([k,l]) => `<button class="${(S.f.whNewOwn||"b")===k?"on":""}" aria-pressed="${(S.f.whNewOwn||"b")===k}" data-act="whNewOwn" data-k="${k}">${l}</button>`).join("")}</div></div>
+      <label class="field"><span>Kezdő mennyiség</span><input id="whAddQ" type="number" inputmode="decimal" min="0" step="any" data-f="f.whAddQ" value="${esc(S.f.whAddQ ?? "")}" placeholder="0"></label>
+      <button class="btn pri" data-act="whAdd">Hozzáadás</button></section>`}`;
+}
+async function whSet(it, loc, q, move){ const wh = {...(it.wh || {}), [loc]: Math.max(0, Math.round(q * 100) / 100)}; it.wh = wh;
+  await write("items/" + it.id, r => r.update({wh, changedAt: Date.now()})); if(move) await addMove({itemId: it.id, name: it.name, loc, after: wh[loc], ...move}); }
+async function onWhQty(el){ const it = allItems().find(i => i.id === el.dataset.whq), loc = el.dataset.loc; if(!it) return;
+  const q = num(el.value), old = whQ(it, loc), d = Math.round((q - old) * 100) / 100; if(!d) return;
+  S.f.whOpen = null; render(); await whSet(it, loc, q, d > 0 ? {type: "be", qty: d} : {type: "modositas", qty: q, delta: d}); render();
+  toast(`${it.name} – ${whName(loc, true)}: ${fmtN(q)} ${U(it)}`); }
+
 function stockView(){
   const lt = leltarToday();
   return header("Készlet") + `<div class="stack">
-    <div class="seg" role="tablist">${[["stock","Készlet"],["leltar","Leltár"],["selejt","Selejt"],["moves","Mozgások"]].map(([k,l])=>`<button class="${S.invTab===k?"on":""}" data-act="invTab" data-t="${k}" role="tab" aria-selected="${S.invTab===k}">${l}</button>`).join("")}</div>
-    ${S.invTab==="leltar" ? leltarView(lt) + bakeFixCard() : S.invTab==="moves" ? movesView() : S.invTab==="selejt" ? wasteLogView() : itemsView()}
+    <div class="seg" role="tablist">${[["stock","Büfé"],["wh","Raktárak"],["leltar","Leltár"],["selejt","Selejt"],["moves","Mozgások"]].map(([k,l])=>`<button class="${S.invTab===k?"on":""}" data-act="invTab" data-t="${k}" role="tab" aria-selected="${S.invTab===k}">${l}</button>`).join("")}</div>
+    ${S.invTab==="wh" ? whView() : S.invTab==="leltar" ? leltarView(lt) + bakeFixCard() : S.invTab==="moves" ? movesView() : S.invTab==="selejt" ? wasteLogView() : itemsView()}
   </div>`;
 }
 function qtyInputs(prefix, it){
@@ -1917,6 +1969,7 @@ function itemsView(){
         ${it.wasteable?`<label class="qsel wsel"><span>Selejt: válassz mennyiséget</span><span aria-hidden="true">▾</span><select id="ws_${esc(it.id)}" data-waste="${esc(it.id)}" aria-label="Selejtezett darabszám"><option value="" selected>–</option>${wasteOptions(it)}</select></label>
         <div class="small muted">A kiválasztott mennyiséget azonnal selejtként könyveli le, és ennyivel csökkenti a készletet. A Selejt fülön visszakövethető.</div>`:""}
         <div class="small">${it.min?`Minimum: <b>${fmtN(it.min)} ${U(it)}</b>`:"Nincs minimum beállítva."}</div>
+        ${WH.some(w => inWh(it, w[0])) ? `<div class="small">Raktárban: ${WH.filter(w => inWh(it, w[0])).map(w => `${esc(w[2])} <b>${fmtN(whQ(it, w[0]))} ${esc(U(it))}</b>`).join(" · ")}</div>` : ""}
         <div class="small">Leltár: ${[it.monday!==false?"hétfő (teljes)":"", (it.partial||it.krem)?"csütörtök (részleges)":"", it.monthly!==false?"havi":""].filter(Boolean).join(", ") || "nincs ütemezett leltárban"}</div>
         <div class="small"><b>Beérkezések:</b> ${(it.inLog||[]).length ? (it.inLog||[]).map(e=>`<br>${tsLabel(e.at)} · <b>+${fmtN(e.qty)} ${U(it)}</b> · ${esc(staffName(e.by))}`).join("") : "még nincs rögzítve (ha a Készleten értéket növeled, beérkezésként kerül ide)."}</div>
         <button class="btn ${pins.includes(it.id)?"":"ghost"}" style="width:100%" data-act="pinToggle" data-id="${esc(it.id)}">${pins.includes(it.id) ? "📌 Kitűzés levétele" : `📌 Kitűzés az első helyekre (${pins.length}/3)`}</button>
@@ -1997,10 +2050,10 @@ function wasteLogView(){
 }
 function movesView(){
   const m = S.moves.filter(x => S.movesFilter!=="be" || x.type==="be").slice(0,60);
-  const nm = id => (S.items.find(i=>i.id===id)||{}).name || "törölt tétel";
+  const nm = id => (allItems().find(i=>i.id===id)||{}).name || "törölt tétel";
   const it = id => S.items.find(i=>i.id===id) || {};
   return `<div class="seg" role="radiogroup" aria-label="Szűrés">${[["","Minden mozgás"],["be","Csak beérkezés"]].map(([k,l])=>`<button class="${(S.movesFilter||"")===k?"on":""}" data-act="movesFilter" data-v="${k}" role="radio" aria-checked="${(S.movesFilter||"")===k}">${l}</button>`).join("")}</div>
-  <section class="card">${m.length?`<div class="list">${m.map(x=>`<div class="li"><span class="grow"><b>${esc(nm(x.itemId))}</b> <span class="pill ${x.type==="be"?"ok":x.type==="selejt"?"d":""}">${x.type==="be"?"beérkezés":x.type==="selejt"?"selejt":x.type==="modositas"?"módosítás":"leltár"}</span><br><span class="small muted">${esc(staffName(x.by))}, ${tsLabel(x.at)}${x.reason?` · ${esc(x.reason)}`:""}${x.type==="leltar"&&x.usage!=null?` · felhasználás: ${fmtQty(x.usage,it(x.itemId))}`:""}</span></span><b class="num">${x.type==="be"?"+":x.type==="selejt"?"−":"="}${fmtN(x.qty)} ${U(S.items.find(i=>i.id===x.itemId))}${x.type==="modositas"?` <span class="small muted">(${x.delta>0?"+":""}${fmtN(x.delta)})</span>`:""}${x.type==="be"&&x.after!=null?`<br><span class="small muted">utána ${fmtN(x.after)}</span>`:""}</b></div>`).join("")}</div>`:`<div class="empty">${S.movesFilter==="be"?"Még nincs rögzített beérkezés.":"Még nincs rögzített mozgás."}</div>`}</section>`;
+  <section class="card">${m.length?`<div class="list">${m.map(x=>`<div class="li"><span class="grow"><b>${esc(nm(x.itemId))}</b> <span class="pill ${x.type==="be"?"ok":x.type==="selejt"?"d":""}">${x.type==="be"?"beérkezés":x.type==="selejt"?"selejt":x.type==="modositas"?"módosítás":x.type==="atvitel"?"átvitel":"leltár"}</span>${x.loc && x.loc!=="bufe" ? ` <span class="pill">${esc(whName(x.loc, true))}</span>` : ""}${x.type==="atvitel" ? ` <span class="small muted">${esc(whName(x.from, true))} → ${esc(whName(x.to, true))}</span>` : ""}<br><span class="small muted">${esc(staffName(x.by))}, ${tsLabel(x.at)}${x.reason?` · ${esc(x.reason)}`:""}${x.type==="leltar"&&x.usage!=null?` · felhasználás: ${fmtQty(x.usage,it(x.itemId))}`:""}</span></span><b class="num">${x.type==="be"?"+":x.type==="selejt"?"−":"="}${fmtN(x.qty)} ${U(S.items.find(i=>i.id===x.itemId))}${x.type==="modositas"?` <span class="small muted">(${x.delta>0?"+":""}${fmtN(x.delta)})</span>`:""}${x.type==="be"&&x.after!=null?`<br><span class="small muted">utána ${fmtN(x.after)}</span>`:""}</b></div>`).join("")}</div>`:`<div class="empty">${S.movesFilter==="be"?"Még nincs rögzített beérkezés.":"Még nincs rögzített mozgás."}</div>`}</section>`;
 }
 
 /* ----- more ----- */
@@ -2165,7 +2218,9 @@ const PAY = [["kassza","Kasszából"],["kartya","Kártyával"],["utalas","Átuta
 const pNorm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 const pItemTotal = e => e.total !== "" && e.total != null && num(e.total) > 0 ? Math.round(num(e.total)) : Math.round(num(e.qty) * num(e.price));
 const pSplit = items => { let b = 0, v = 0; (items || []).forEach(e => { const t = pItemTotal(e); if(e.own === "v") v += t; else b += t; }); return {bufe: b, vm: v, total: b + v}; };
-const newPItem = () => ({name:"", qty:"", unit:"db", price:"", total:"", own:"b", itemId:"", stockQty:""});
+const newPItem = () => ({name:"", qty:"", unit:"db", price:"", total:"", own:"b", itemId:"", stockQty:"", loc:""});
+// hova kerül a beszerzett mennyiség: büfé vagy raktár (csak raktári tételnél az első raktára)
+const pLoc = (e, it) => { const l = e.loc || (it && it.whOnly ? (WH.find(w => inWh(it, w[0])) || WH[0])[0] : "bufe"); return it && it.whOnly && l === "bufe" ? WH[0][0] : l; };
 function purchEdit(p){ // szerkeszthető másolat
   S.pe = p ? JSON.parse(JSON.stringify(p)) : {date: today(), supplier: "", invNo: "", pay: "kassza", items: [newPItem()]};
   if(!S.pe.items || !S.pe.items.length) S.pe.items = [newPItem()];
@@ -2194,9 +2249,9 @@ function purchList(){
       : `<section class="card muted small">Még nincs beszerzés. Olvass be egy számlát, vagy vidd fel kézzel.</section>`}`;
 }
 const huMonth = m => { const [y, mo] = m.split("-"); return `${y}. ${["január","február","március","április","május","június","július","augusztus","szeptember","október","november","december"][+mo - 1]}`; };
-function purchForm(){ const E = S.pe, sp = pSplit(E.items), its = S.items || [];
+function purchForm(){ const E = S.pe, sp = pSplit(E.items), its = allItems();
   const row = (e, i) => { const t = pItemTotal(e), it = e.itemId ? its.find(x => x.id === e.itemId) : null;
-    const sug = !e.itemId && e.own !== "v" && e.name ? its.find(x => pNorm(x.name) && (pNorm(e.name).includes(pNorm(x.name)) || pNorm(x.name).includes(pNorm(e.name)))) : null;
+    const sug = !e.itemId && e.name ? its.find(x => pNorm(x.name) && (pNorm(e.name).includes(pNorm(x.name)) || pNorm(x.name).includes(pNorm(e.name)))) : null;
     return `<div class="pit ${e.own === "v" ? "vm" : ""}">
       <div class="row"><input id="pn_${i}" data-f="pe.items.${i}.name" value="${esc(e.name)}" placeholder="Termék neve" style="flex:1;min-width:0" autocomplete="off"><button class="btn sm ghost" data-act="pDelItem" data-i="${i}" aria-label="Tétel törlése">✕</button></div>
       <div class="row pnums"><label class="field"><span>Menny.</span><input id="pq_${i}" data-f="pe.items.${i}.qty" data-pl="1" type="number" inputmode="decimal" step="any" min="0" value="${esc(e.qty)}"></label>
@@ -2204,7 +2259,8 @@ function purchForm(){ const E = S.pe, sp = pSplit(E.items), its = S.items || [];
         <label class="field"><span>Egységár (Ft)</span><input id="pp_${i}" data-f="pe.items.${i}.price" data-pl="1" type="number" inputmode="decimal" step="any" min="0" value="${esc(e.price)}"></label>
         <label class="field"><span>Összesen</span><input id="pt_${i}" data-f="pe.items.${i}.total" data-pl="1" type="number" inputmode="numeric" min="0" value="${esc(e.total)}" placeholder="${t ? t : ""}"></label></div>
       <div class="row" style="flex-wrap:wrap;gap:6px"><div class="seg peat sm" role="group" aria-label="Kié">${[["b","Büfé","Büfé"],["v","🌱 VM","Vegán Malac"]].map(([k,l,al]) => `<button class="${(e.own||"b")===k?"on":""}" aria-label="${al}" aria-pressed="${(e.own||"b")===k}" data-act="pOwn" data-i="${i}" data-k="${k}">${l}</button>`).join("")}</div>
-        ${e.own === "v" ? "" : `<label class="field grow" style="min-width:160px"><span>Készletbe</span><select id="ps_${i}" data-f="pe.items.${i}.itemId" data-rr="1"><option value="">– nem készlet –</option>${its.filter(x => !x.archived).map(x => `<option value="${esc(x.id)}" ${x.id === e.itemId ? "selected" : ""}>${esc(x.name)} (${esc(U(x))})</option>`).join("")}</select></label>
+        ${`<label class="field grow" style="min-width:160px"><span>Készletbe</span><select id="ps_${i}" data-f="pe.items.${i}.itemId" data-rr="1"><option value="">– nem készlet –</option>${its.filter(x => !x.archived).map(x => `<option value="${esc(x.id)}" ${x.id === e.itemId ? "selected" : ""}>${esc(x.name)} (${esc(U(x))})${x.whOnly ? " · raktári" : ""}</option>`).join("")}</select></label>
+          ${it ? `<label class="field" style="width:130px"><span>Hova</span><select id="pl_${i}" data-f="pe.items.${i}.loc" data-rr="1">${[...(it.whOnly ? [] : [["bufe","Büfé"]]), ...WH.map(w => [w[0], w[2]])].map(([k, l]) => `<option value="${k}" ${pLoc(e, it) === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
           ${it ? `<label class="field" style="width:110px"><span>+ ${esc(U(it))}</span><input id="psq_${i}" data-f="pe.items.${i}.stockQty" type="number" inputmode="decimal" step="any" min="0" value="${esc(e.stockQty === "" || e.stockQty == null ? e.qty : e.stockQty)}"></label>${(() => { const sq = num(e.stockQty === "" || e.stockQty == null ? e.qty : e.stockQty), c = sq > 0 && t > 0 ? Math.round(t / sq) : 0; if(!c) return ""; const o = Math.round(num(it.cost));
             return `<span class="small pcost" id="pc_${i}">Készlet-ár: <b>${ft(c)}/${esc(U(it))}</b>${o && o !== c ? ` <span style="color:${c > o ? "var(--danger)" : "var(--accent)"}">(eddig ${ft(o)})</span>` : o ? " (változatlan)" : " (új)"}</span>`; })()}` : sug ? `<button class="btn sm ghost" data-act="pLink" data-i="${i}" data-id="${esc(sug.id)}">↪ ${esc(sug.name)}?</button>` : ""}`}</div></div>`; };
   return `<div class="row"><button class="btn ghost" data-act="pCancel">‹ Mégse</button><span class="grow"></span>${E.id ? `<button class="btn ghost" data-act="pDel">${S.f.pDelSure ? "Biztosan törlöd? Koppints újra" : "Törlés"}</button>` : ""}</div>
@@ -2271,12 +2327,13 @@ async function onPFile(el){ const f = el.files && el.files[0]; el.value = ""; if
     purchEdit(null); Object.assign(S.pe, {supplier: String(d.supplier || "").slice(0, 60), invNo: String(d.invNo || "").slice(0, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(d.date || "") && d.date <= today() ? d.date : today(), items: items.length ? items : [newPItem()]});
     const sum = pSplit(S.pe.items).total; S.pe.aiNote = num(d.total) > 0 && Math.abs(num(d.total) - sum) > 1 ? `Figyelem: a tételek összege (${ft(sum)}) eltér a számla végösszegétől (${ft(num(d.total))}).` : "1";
     // készlet-termékhez kötés név alapján
-    S.pe.items.forEach(e => { const x = (S.items||[]).find(x => pNorm(x.name) && pNorm(e.name) === pNorm(x.name)); if(x) e.itemId = x.id; });
+    S.pe.items.forEach(e => { const x = allItems().find(x => pNorm(x.name) && pNorm(e.name) === pNorm(x.name)); if(x) e.itemId = x.id; });
   }catch(e){ toast("A beolvasás nem sikerült: " + e.message, 8000); }
   S.f.pBusy = false; window.scrollTo(0,0); render(); }
 async function purchSave(){ const E = S.pe; if(!E || S.f.pSaving) return;
-  const items = E.items.map(e => ({name: String(e.name||"").trim().slice(0, 80), qty: num(e.qty), unit: String(e.unit||"db").trim().slice(0, 12) || "db", price: num(e.price), total: pItemTotal(e), own: e.own === "v" ? "v" : "b",
-    itemId: e.own === "v" ? "" : (e.itemId || ""), stockQty: e.own === "v" || !e.itemId ? 0 : num(e.stockQty === "" || e.stockQty == null ? e.qty : e.stockQty), applied: num(e.applied || 0), appliedTo: e.appliedTo || ""})).filter(e => e.name || e.total > 0);
+  const items = E.items.map(e => { const it = e.itemId ? allItems().find(x => x.id === e.itemId) : null;
+    return {name: String(e.name||"").trim().slice(0, 80), qty: num(e.qty), unit: String(e.unit||"db").trim().slice(0, 12) || "db", price: num(e.price), total: pItemTotal(e), own: e.own === "v" ? "v" : "b",
+    itemId: it ? it.id : "", loc: it ? pLoc(e, it) : "", stockQty: !it ? 0 : num(e.stockQty === "" || e.stockQty == null ? e.qty : e.stockQty), applied: num(e.applied || 0), appliedTo: e.appliedTo || "", appliedLoc: e.appliedLoc || ""}; }).filter(e => e.name || e.total > 0);
   if(!items.length) return toast("Vegyél fel legalább egy tételt.");
   if(items.some(e => !(e.total > 0))) return toast("Minden tételnél legyen összeg (vagy mennyiség és egységár).");
   if(!/^\d{4}-\d{2}-\d{2}$/.test(E.date || "")) return toast("Adj meg dátumot.");
@@ -2284,15 +2341,18 @@ async function purchSave(){ const E = S.pe; if(!E || S.f.pSaving) return;
   S.f.pSaving = true; render();
   try{
     // készlet: csak a különbséget könyveljük (szerkesztésnél is helyes)
-    const prev = {}; (old ? old.items : []).forEach(e => { if(e.appliedTo && e.applied) prev[e.appliedTo] = (prev[e.appliedTo] || 0) + num(e.applied); });
-    const want = {}; items.forEach(e => { if(e.itemId && e.stockQty > 0) want[e.itemId] = (want[e.itemId] || 0) + e.stockQty; e.applied = e.itemId ? e.stockQty : 0; e.appliedTo = e.itemId || ""; });
-    for(const iid of new Set([...Object.keys(prev), ...Object.keys(want)])){ const delta = Math.round(((want[iid] || 0) - (prev[iid] || 0)) * 100) / 100; if(!delta) continue;
-      const it = (S.items||[]).find(x => x.id === iid); if(!it) continue; const q = Math.max(0, Math.round((num(it.stock) + delta) * 100) / 100), now = Date.now();
+    // kulcs: tétel|hely (büfé vagy raktár)
+    const prev = {}; (old ? old.items : []).forEach(e => { if(e.appliedTo && e.applied){ const k = e.appliedTo + "|" + (e.appliedLoc || "bufe"); prev[k] = (prev[k] || 0) + num(e.applied); } });
+    const want = {}; items.forEach(e => { if(e.itemId && e.stockQty > 0){ const k = e.itemId + "|" + e.loc; want[k] = (want[k] || 0) + e.stockQty; } e.applied = e.itemId ? e.stockQty : 0; e.appliedTo = e.itemId || ""; e.appliedLoc = e.itemId ? e.loc : ""; });
+    for(const key of new Set([...Object.keys(prev), ...Object.keys(want)])){ const delta = Math.round(((want[key] || 0) - (prev[key] || 0)) * 100) / 100; if(!delta) continue;
+      const [iid, loc] = key.split("|"), it = allItems().find(x => x.id === iid); if(!it) continue;
+      if(loc !== "bufe"){ await whSet(it, loc, Math.max(0, whQ(it, loc) + delta), delta > 0 ? {type: "be", qty: delta, pid: id} : {type: "modositas", qty: Math.max(0, whQ(it, loc) + delta), delta, pid: id}); continue; }
+      const q = Math.max(0, Math.round((num(it.stock) + delta) * 100) / 100), now = Date.now();
       const patch = {stock: q}; if(delta > 0){ const e = {at: now, qty: delta, by: S.me}; patch.inSince = (it.inSince||0) + delta; patch.lastIn = e; patch.inLog = [e, ...(it.inLog||[])].slice(0, 5); }
       Object.assign(it, patch); await write("items/" + iid, r => r.update({...patch, changedAt: now})); await addMove({itemId: iid, type: delta > 0 ? "be" : "modositas", qty: delta > 0 ? delta : q, ...(delta > 0 ? {} : {delta}), after: q, name: it.name, pid: id}); }
     // Készlet-ár: a beszerzés egységárával felülírja (készlet-egységre számolva), ha ez nem régebbi a meglévőnél
     const costMsg = [];
-    for(const e of items){ if(!e.itemId || !(e.stockQty > 0) || !(e.total > 0)) continue; const it = (S.items||[]).find(x => x.id === e.itemId); if(!it) continue;
+    for(const e of items){ if(!e.itemId || !(e.stockQty > 0) || !(e.total > 0)) continue; const it = allItems().find(x => x.id === e.itemId); if(!it) continue;
       const c = Math.round(e.total / e.stockQty), pat = old ? (old.at || 0) : Date.now();
       // ne írja felül egy újabb (későbbi dátumú, vagy ugyanaznap később felvitt) beszerzés vagy kézi ár értékét
       if(it.costDate && (it.costDate > E.date || (it.costDate === E.date && it.costPid !== id && num(it.costAt) > pat))) continue; if(Math.round(num(it.cost)) === c && it.costPid === id) continue;
@@ -2830,21 +2890,49 @@ const A = {
   },
   async orderStatus(d){ const o = S.orders.find(x=>x.id===d.id); if(!o) return; o.status = d.st; o.by=S.me; o.at=Date.now(); if(d.st==="kesz"){ o.doneBy=S.me; o.doneAt=Date.now(); } if(S.alarmFor===o.id) S.alarmFor=null; render();
     await write("orders/"+d.id, r => r.update({status:d.st, by:S.me, at:Date.now(), ...(d.st==="kesz"?{doneBy:S.me, doneAt:Date.now()}:{})})); },
+  whLoc(d){ S.whLoc = d.k; S.f.whOpen = null; render(); },
+  whOpen(d){ S.f.whOpen = S.f.whOpen === d.id ? null : d.id; S.f.whN = ""; S.f.whRemSure = null; render(); },
+  whNewOwn(d){ S.f.whNewOwn = d.k; render(); },
+  async whMove(d){ const it = allItems().find(i => i.id === d.id), loc = S.whLoc || "arpad", n = Math.round(num(S.f.whN) * 100) / 100; if(!it) return;
+    if(!(n > 0)) return toast("Írd be a mennyiséget.");
+    if(d.to === "in"){ await whSet(it, loc, whQ(it, loc) + n, {type: "be", qty: n}); S.f.whN = ""; render(); return toast(`${it.name}: +${fmtN(n)} ${U(it)} – ${whName(loc, true)}`); }
+    if(n > whQ(it, loc) + 1e-9) return toast(`Ebben a raktárban csak ${fmtN(whQ(it, loc))} ${U(it)} van.`);
+    const wh = {...(it.wh || {}), [loc]: Math.round((whQ(it, loc) - n) * 100) / 100}, now = Date.now(), patch = {wh};
+    if(d.to === "bufe"){ const q = Math.round((num(it.stock) + n) * 100) / 100, e = {at: now, qty: n, by: S.me}; Object.assign(patch, {stock: q, inSince: (it.inSince||0) + n, lastIn: e, inLog: [e, ...(it.inLog||[])].slice(0, 5)}); }
+    else wh[d.to] = Math.round((whQ(it, d.to) + n) * 100) / 100;
+    Object.assign(it, patch); S.f.whN = ""; render();
+    await write("items/" + it.id, r => r.update({...patch, changedAt: now})); await addMove({itemId: it.id, name: it.name, type: "atvitel", qty: n, from: loc, to: d.to, loc});
+    toast(`${it.name}: ${fmtN(n)} ${U(it)} ${whName(loc, true)} → ${whName(d.to, true)}`); },
+  async whRemove(d){ const it = allItems().find(i => i.id === d.id), loc = S.whLoc || "arpad"; if(!it) return;
+    if(S.f.whRemSure !== d.id){ S.f.whRemSure = d.id; render(); return; } S.f.whRemSure = null; S.f.whOpen = null;
+    const wh = {...(it.wh || {})}; delete wh[loc]; it.wh = wh;
+    if(it.whOnly && !Object.keys(wh).length){ S.whItems = (S.whItems||[]).filter(x => x.id !== it.id); render(); await write("items/" + it.id, r => r.delete()); return toast("Törölve."); }
+    render(); await write("items/" + it.id, r => r.update({wh, changedAt: Date.now()})); toast("Levéve a raktárlistáról."); },
+  async whAdd(){ const loc = S.whLoc || "arpad", q = Math.max(0, Math.round(num(S.f.whAddQ) * 100) / 100), sel = S.f.whAddSel, name = String(S.f.whNewName || "").trim();
+    let it = sel ? allItems().find(i => i.id === sel) : null;
+    if(!it && !name) return toast("Válassz meglévő tételt, vagy írd be az új tétel nevét.");
+    if(!it){ if(allItems().some(i => pNorm(i.name) === pNorm(name))) return toast("Ilyen nevű tétel már van – válaszd ki a listából.");
+      const id = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      it = {id, name: name.slice(0, 60), unit: S.f.whNewUnit || "db", whOnly: true, own: S.f.whNewOwn === "v" ? "v" : "b", stock: 0, wh: {[loc]: q}, createdAt: Date.now()};
+      (S.whItems = S.whItems || []).push(it); const {id: _, ...doc} = it; await write("items/" + id, r => r.set(doc)); }
+    else await whSet(it, loc, q, q > 0 ? {type: "be", qty: q} : null);
+    ["whAddSel","whNewName","whAddQ"].forEach(k => delete S.f[k]); render(); toast(`${it.name} – ${whName(loc)}: ${fmtN(q)} ${U(it)}`); },
   pTab(d){ S.f.pTab = d.k; render(); },
   pNew(){ purchEdit(null); window.scrollTo(0,0); render(); },
   pOpen(d){ const p = (S.purch||[]).find(x => x.id === d.id); if(!p) return; purchEdit(p); S.f.pDelSure = false; window.scrollTo(0,0); render(); },
   pCancel(){ S.pe = null; render(); },
   pAddItem(){ S.pe.items.push(newPItem()); render(); setTimeout(() => { const e = $("#pn_" + (S.pe.items.length - 1)); if(e) e.focus(); }, 0); },
   pDelItem(d){ S.pe.items.splice(+d.i, 1); if(!S.pe.items.length) S.pe.items.push(newPItem()); render(); },
-  pOwn(d){ const e = S.pe.items[+d.i]; e.own = d.k; if(d.k === "v"){ e.itemId = ""; } render(); },
-  pAllOwn(d){ S.pe.items.forEach(e => { e.own = d.k; if(d.k === "v") e.itemId = ""; }); render(); },
+  pOwn(d){ const e = S.pe.items[+d.i]; e.own = d.k; render(); },
+  pAllOwn(d){ S.pe.items.forEach(e => { e.own = d.k; }); render(); },
   pPay(d){ S.pe.pay = d.k; render(); },
   pLink(d){ const e = S.pe.items[+d.i]; e.itemId = d.id; render(); },
   pPriceOpen(d){ S.f.pPrice = S.f.pPrice === d.k ? null : d.k; render(); },
   pSave(){ return purchSave(); },
   async pDel(){ const E = S.pe; if(!E || !E.id) return; if(!S.f.pDelSure){ S.f.pDelSure = true; render(); return; } S.f.pDelSure = false;
     const old = (S.purch||[]).find(p => p.id === E.id); if(!old) return;
-    try{ for(const e of old.items || []){ if(!e.appliedTo || !e.applied) continue; const it = (S.items||[]).find(x => x.id === e.appliedTo); if(!it) continue;
+    try{ for(const e of old.items || []){ if(!e.appliedTo || !e.applied) continue; const it = allItems().find(x => x.id === e.appliedTo); if(!it) continue;
+        if(e.appliedLoc && e.appliedLoc !== "bufe"){ const q = Math.max(0, whQ(it, e.appliedLoc) - num(e.applied)); await whSet(it, e.appliedLoc, q, {type: "modositas", qty: q, delta: -num(e.applied), pid: old.id}); continue; }
         const q = Math.max(0, Math.round((num(it.stock) - num(e.applied)) * 100) / 100); it.stock = q; await write("items/" + it.id, r => r.update({stock: q, changedAt: Date.now()})); await addMove({itemId: it.id, type: "modositas", qty: q, delta: -num(e.applied), name: it.name, pid: old.id}); }
       await purchCash(old.id, old, null); await write("purchases/" + old.id, r => r.delete()); }catch(e){ return toast("Nem sikerült törölni."); }
     S.purch = (S.purch||[]).filter(p => p.id !== old.id); S.pe = null; toast("Beszerzés törölve (a készlet és a kassza is visszaállt)."); render(); },
@@ -3176,8 +3264,9 @@ async function onQty(el){
 function onField(e){
   const el = e.target;
   if(isReadonly() && el.dataset && el.dataset.f && !RO_FIELDS.has(el.dataset.f)){ if(e.type==="change"){ toast("Csak olvasási jogod van, itt nem módosíthatsz."); render(); } else { el.blur && el.blur(); } return; }
-  if(isReadonly() && el.dataset && (el.dataset.qty || el.dataset.waste || el.dataset.fz || el.dataset.invq || el.dataset.imp || el.dataset.role)){ if(e.type==="change"){ toast("Csak olvasási jogod van, itt nem módosíthatsz."); render(); } return; }
+  if(isReadonly() && el.dataset && (el.dataset.qty || el.dataset.whq || el.dataset.waste || el.dataset.fz || el.dataset.invq || el.dataset.imp || el.dataset.role)){ if(e.type==="change"){ toast("Csak olvasási jogod van, itt nem módosíthatsz."); render(); } return; }
   if(el.dataset && el.dataset.qty){ if(e.type==="change") onQty(el).catch(()=>{}); return; }
+  if(el.dataset && el.dataset.whq){ if(e.type==="change") onWhQty(el).catch(()=>{}); return; }
   if(el.dataset && el.dataset.waste){ if(e.type==="change" && el.value!=="") A.wasteSave({id:el.dataset.waste, q:el.value}).catch(()=>{}); return; }
   if(el.dataset && el.dataset.pfile){ if(e.type==="change") onPFile(el).catch(()=>{}); return; }
   if(el.dataset && el.dataset.imp){ if(e.type==="change" && el.files && el.files[0]) importData(el.files[0]).catch(err=>{ S.impMsg = "Hiba: " + (err.message||err); render(); }); return; }
@@ -3372,7 +3461,7 @@ function wire(){
   db.doc("config/drive").onSnapshot(s => { const d = s.exists ? Object.assign({}, s.data()) : null;
     if(d && !d.targets && d.url && d.key) d.targets = [{url:d.url, key:d.key, label:"tamas.szebeni Drive"}];
     S.drive = d; if(S.sub==="settings") render(); }, err);
-  db.collection("items").onSnapshot(q => { S.items = q.docs.map(x=>({id:x.id, ...x.data()})); render(); seedItems(); }, err);
+  db.collection("items").onSnapshot(q => { const all = q.docs.map(x=>({id:x.id, ...x.data()})); S.items = all.filter(x => !x.whOnly); S.whItems = all.filter(x => x.whOnly); render(); seedItems(); }, err);
   if(BACKEND==="fb"){
     const d0 = new Date(); d0.setHours(0,0,0,0);
     db.collection("weborders").where("at", ">=", d0.getTime()).orderBy("at", "asc").onSnapshot(q => { const had = new Set((S.web||[]).map(o=>o.id)), wasNew = new Set((S.web||[]).filter(o=>o.status==="new").map(o=>o.id)); S.web = q.docs.map(x=>({id:x.id, ...x.data()}));
