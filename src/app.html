@@ -559,7 +559,7 @@ const S = {
   me: "", authEmail: "", authMe: "", needVerify: false, noAccess: false, lgMode: "in", adminUnlocked: ls.get("bufe.admin") === "1", unlockedId: "", pinFor: null, cashPop: null,
   tab: "home", sub: null, f:{}, weekOff:0, invTab:"stock", openItem:null, editItem:null,
   cashDate: today(), cashDraft:null, tempDate: today(), tempDraft:{},
-  shiftForm:null, shiftHist:null, notices:[], snooze:{}, alarmFor:null, soundOn:false, wake:null,
+  shiftForm:null, shiftHist:null, notices:[], shiftNotes:[], snooze:{}, alarmFor:null, soundOn:false, wake:null,
   stockOpen:false, orderFormOpen:false, fzFix:null,
 };
 const meStaff = () => S.cfg.staff.find(s => s.id === S.me);
@@ -1749,6 +1749,7 @@ function homeViewInner(){
   const shift = shiftOf(today());
   return header() + `<div class="stack">
     ${lp ? `<section class="card invcta"><div class="label">Ma leltárnap</div><h3 style="margin:2px 0 4px">${esc(lt.name)}</h3><div class="small">${lt.items.length} tételből <b>${lp}</b> van hátra.</div><button class="btn pri" style="width:100%;margin-top:10px;font-size:1.1rem" data-act="invStart">Leltár indítása</button></section>` : ""}
+    ${shiftNotesBox()}
     ${tmrSection()}
     ${bakeryBox()}
     ${(()=>{ if(!cashClosedToday() || !isOwnerish()) return ""; const tc = S.cash.find(x=>x.date===today()), wa = (tc && tc.wdAfter) || [], s2 = wa.reduce((a,e)=>a+num(e.amt),0);
@@ -2626,7 +2627,7 @@ function settingsView(){
 const cfgRef = "config/main";
 async function saveCfg(patch){ const next = Object.assign({}, S.cfg, patch); next.emails = staffEmails(next.staff); S.cfg = next; render(); await write(cfgRef, r => r.set(next)); }
 const RO_FIELDS = new Set(["cashDate","tempDate","f.pinIn2","f.pinA","f.pinB","f.pinTrust","f.lgEm","f.lgPw"]);
-const RO_OK = new Set(["vchOpen","vchBack","vchOpenOne","vchClose","vchUsedT","vchSortSet","dimToggle","preOpen","apkDl","tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","invQClear","celebDemo","cashWeek","stockStep","msgOpen","msgWall","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
+const RO_OK = new Set(["shiftNotesOk","vchOpen","vchBack","vchOpenOne","vchClose","vchUsedT","vchSortSet","dimToggle","preOpen","apkDl","tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","invQClear","celebDemo","cashWeek","stockStep","msgOpen","msgWall","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
 const A = {
   async pultLoyFind(){ const Q = pultS(); try{ await pultLoySet(await loyResolve(Q.loyIn)); }catch(e){ toast(e.message || "Nem sikerült."); } },
   pultLoyScan(){ loyScanCb = ph => loyKey(ph).then(k => pultLoySet({ph, k, via: "qr"})); loyScanStart(); },
@@ -2893,6 +2894,8 @@ const A = {
     delete S.f["em_"+d.id]; await saveCfg({staff: S.cfg.staff.map(x => { if(x.id!==d.id) return x; const y = {...x}; if(em) y.email = em; else delete y.email; return y; })}); toast(em ? `${s.name}: ${em} – most már regisztrálhat.` : `${s.name}: e-mail törölve.`); },
   forgetLogins(){ ls.del("bufe.trust"); S.unlockedId = S.me; render(); toast("A megjegyzett belépések törölve ezen a telefonon."); },
   dismiss(d){ S.notices.splice(+d.i,1); render(); },
+  async shiftNotesOk(){ const l = myShiftNotes(); l.forEach(n => { n.seen = true; }); render();
+    for(const n of l){ try{ await write("shiftnotes/" + n.id, r => r.merge({seen: true, seenAt: Date.now()})); }catch(e){} } },
   sound(){ unlockSound(); beep(); render(); toast(S.soundOn?"Hang bekapcsolva":"A hang ezen az eszközön nem érhető el"); },
   async wake(){ try{ if(S.wake){ await S.wake.release(); S.wake=null; } else { S.wake = await navigator.wakeLock.request("screen"); S.wake.addEventListener("release", ()=>{ S.wake=null; render(); }); } }catch(e){ toast("A képernyő ébren tartása itt nem érhető el."); } render(); },
   orderEdit(d){ const o = S.orders.find(x=>x.id===d.id); if(!o) return; S.tab="order"; S.orderFormOpen = true;
@@ -3231,6 +3234,33 @@ function shiftApply(base, diff){
   diff.upserts.forEach(u => { const i = r.findIndex(e=>e.staffId===u.staffId); if(i>=0) r[i] = {...u}; else r.push({...u}); });
   return r.sort((a,b)=> a.start<b.start?-1:a.start>b.start?1:0);
 }
+// értesítés annak, akinek a műszakját más írta be / módosította / törölte: shiftnotes/<id> = {to, date, before, after, by, at, seen}
+// a Főoldalon addig látszik, amíg a kolléga meg nem nyomja a „Láttam” gombot (bármelyik eszközén)
+function shiftNotify(date, before, after){
+  if(BACKEND!=="fb" || !db || date < today()) return;
+  const key = e => e ? e.start + "–" + e.end : "", ids = new Set([...before, ...after].map(e => e.staffId));
+  ids.forEach(id => { if(!id || id === S.me) return;
+    const b = before.find(e => e.staffId === id) || null, a = after.find(e => e.staffId === id) || null;
+    if(key(b) === key(a)) return;
+    const clean = e => e ? {start: e.start, end: e.end} : null;
+    try{ db.collection("shiftnotes").add({to: id, date, before: clean(b), after: clean(a), seen: false, ...by()}).catch(()=>{}); }catch(e){} });
+}
+function myShiftNotes(){ return (S.shiftNotes||[]).filter(n => n.to === S.me && !n.seen && n.date >= today()).sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.at - b.at); }
+function shiftNoteLine(n){
+  const t = e => `<b class="num">${esc(e.start)}–${esc(e.end)}</b>`;
+  const what = !n.before ? `beosztott: ${t(n.after)}` : !n.after ? `<b>kivett</b> a műszakból (${esc(n.before.start)}–${esc(n.before.end)})` : `módosította: ${esc(n.before.start)}–${esc(n.before.end)} → ${t(n.after)}`;
+  return `<li><b>${esc(fmtDay(n.date))}</b> – ${esc(staffName(n.by))} ${what}</li>`;
+}
+function shiftNotesBox(){ const l = myShiftNotes(); if(!l.length) return "";
+  return `<section class="card snote"><h3 style="margin:0 0 6px">📅 Változott a műszakod</h3><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">${l.map(shiftNoteLine).join("")}</ul>
+    <div class="row" style="margin-top:10px"><button class="btn pri grow" data-act="shiftNotesOk">Láttam</button><button class="btn" data-act="nav" data-tab="shift">Műszak</button></div></section>`; }
+let snSeen = null;
+function shiftNotesArrived(){ const l = myShiftNotes(), ids = l.map(n => n.id);
+  if(snSeen === null){ snSeen = new Set(ids); return; }
+  const fresh = l.filter(n => !snSeen.has(n.id)); ids.forEach(id => snSeen.add(id)); if(!fresh.length) return;
+  beep(); const ln = LN();
+  if(ln && document.hidden) ln.schedule({notifications: [{id: 9100 + (Date.now() % 800), title: "📅 Változott a műszakod", body: fresh.map(n => `${fmtDay(n.date)}: ${n.after ? n.after.start + "–" + n.after.end : "kivéve"}`).join(", "), channelId: "alarm", schedule: {at: new Date(Date.now() + 1000), allowWhileIdle: true}}]}).catch(()=>{});
+}
 async function setShift(date, entries){
   const prevDoc = S.shifts[date], before = shiftOf(date), diff = shiftDiff(before, entries);
   const clean = e => ({staffId: e.staffId, start: e.start, end: e.end});
@@ -3261,6 +3291,7 @@ async function setShift(date, entries){
   }
   // napló: nem várunk rá (net nélkül csak akkor érne véget, amikor újra van kapcsolat)
   try{ db.collection("shiftlog").add({date, before, after:entries, ...by()}).catch(()=>{}); }catch(e){}
+  shiftNotify(date, before, entries);
   return online;
 }
 async function addMove(m){ try{ await db.collection("moves").add({...m, ...by()}); }catch(e){} }
@@ -3519,8 +3550,8 @@ function wire(){
   const cutoff = ymd(addDays(new Date(), -120));
   db.collection("shifts").where("date",">=",cutoff).onSnapshot({includeMetadataChanges:true}, q => {
     S.shiftPending = new Set(q.docs.filter(x => x.metadata && x.metadata.hasPendingWrites).map(x => (x.data()||{}).date || x.id));
-    if(!firstShift){ q.docChanges().forEach(ch => { const d = ch.doc.data(); if(!d || ch.type==="removed" || d.by===S.me) return; const prev = S.shifts[d.date]; const was = shiftEntries(prev).filter(e=>e.staffId===S.me), now = shiftEntries(d).filter(e=>e.staffId===S.me); if(JSON.stringify(was)!==JSON.stringify(now)) S.notices.push(`${staffName(d.by)} módosította a műszakodat: ${fmtDay(d.date)} ${now.map(e=>e.start+"–"+e.end).join(", ")||"(törölve)"}`); }); }
     firstShift = false; const m = {}; q.docs.forEach(x => { const d = x.data(); m[d.date||x.id] = d; }); S.shifts = m; render(); }, err);
+  db.collection("shiftnotes").where("date",">=",ymd(addDays(new Date(), -1))).onSnapshot(q => { S.shiftNotes = q.docs.map(x => ({id:x.id, ...x.data()})); shiftNotesArrived(); if(S.tab === "home") render(); }, err);
   db.collection("cash").orderBy("date","desc").limit(400).onSnapshot({includeMetadataChanges:true}, q => { S.cash = q.docs.map(x=>x.data()); S.cashLoaded = !q.metadata || !q.metadata.fromCache || S.cashLoaded; alarmTick(); render(); }, err);
   db.collection("temps").orderBy("date","desc").limit(62).onSnapshot(q => { S.temps = q.docs.map(x=>x.data()); render(); }, err);
   db.collection("messages").orderBy("at","desc").limit(40).onSnapshot(q => { S.msgs = q.docs.map(x=>({id:x.id, ...x.data()})); render(); if(S.sub==="msgs") markRead(); }, err);
