@@ -235,7 +235,11 @@ body.incall.wide .pcart{top:58px}
 .qsel{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;border:2px solid var(--accent);border-radius:12px;padding:12px 14px;background:var(--accent-soft);color:var(--fg);font-weight:700;font-size:1.1rem}
 .qsel select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;min-height:0}
 .qsel:focus-within{outline:3px solid var(--mustard);outline-offset:2px}
-.sortseg{margin-bottom:-4px}
+.invsearch{position:relative;margin-bottom:-4px}
+.invsearch input{padding-left:38px;padding-right:44px;font-size:1.05rem;min-height:48px}
+.invsearch input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.invsearch .ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.invsearch .clr{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted);font-size:1.2rem;min-height:40px;min-width:40px;padding:0;cursor:pointer}
 .drag{touch-action:none;cursor:grab;font-size:1.4rem;line-height:1;color:var(--muted);padding:6px 8px 6px 0;user-select:none;-webkit-user-select:none}
 .item.dragging{background:var(--accent-soft);border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.18);position:relative;z-index:3}
 .item.dragging .drag{cursor:grabbing;color:var(--accent)}
@@ -550,7 +554,7 @@ const ENDS = ["11:00","11:30","12:00","12:30"];
 const S = {
   ready:false, dbOk:null, isOwner:false,
   cfg:{staff:[], fridges:[], openDays:[], closedDays:[], adminPin:""},
-  calMonth:null, bakeryOpen:false, bk:{}, bo:{}, bh:{}, bakeOrdOpen:false, close:null, sortMode: (m => m==="custom" ? "recent" : m)(ls.get("bufe.sort") || "abc"),
+  calMonth:null, bakeryOpen:false, bk:{}, bo:{}, bh:{}, bakeOrdOpen:false, close:null, 
   items:[], moves:[], orders:[], web:[], pub:{}, phones:{}, loy:null, shifts:{}, cash:[], temps:[], msgs:[], reqs:[], freezer:{}, bakery:[], wasteLog:[],
   me: "", authEmail: "", authMe: "", needVerify: false, noAccess: false, lgMode: "in", adminUnlocked: ls.get("bufe.admin") === "1", unlockedId: "", pinFor: null, cashPop: null,
   tab: "home", sub: null, f:{}, weekOff:0, invTab:"stock", openItem:null, editItem:null,
@@ -1960,19 +1964,21 @@ function qtyOptions(it){
 }
 function lastChange(it){ let t = it.changedAt || 0; for(const m of S.moves){ if(m.itemId===it.id){ t = Math.max(t, m.at||0); break; } } return t || it.createdAt || 0; }
 function pinnedIds(){ return (S.cfg.pinned||[]).filter(id => S.items.some(i => i.id===id)).slice(0,3); }
+const foldTxt = t => String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function sortedItems(){
   const abc = (a,b)=> a.name.localeCompare(b.name,"hu");
-  if(S.sortMode==="recent"){ const pin = pinnedIds(); const pi = id => { const i = pin.indexOf(id); return i<0 ? 99 : i; };
-    return [...S.items].sort((a,b)=> (pi(a.id)-pi(b.id)) || (lastChange(b)-lastChange(a)) || abc(a,b)); }
   const pin = pinnedIds(); const pi = id => { const i = pin.indexOf(id); return i<0 ? 99 : i; };
-  return [...S.items].sort((a,b)=> (pi(a.id)-pi(b.id)) || abc(a,b));
+  const q = foldTxt(S.f.invQ).trim(), words = q ? q.split(/\s+/) : [];
+  const list = words.length ? S.items.filter(it => { const n = foldTxt(it.name); return words.every(w => n.includes(w)); }) : S.items;
+  return [...list].sort((a,b)=> (pi(a.id)-pi(b.id)) || abc(a,b));
 }
 function itemsView(){
   if(!S.items.length) return `<div class="card"><div class="empty">Még nincs alapanyag felvéve.${isAdmin()?" Lent hozzáadhatsz.":" Az admin tud alapanyagot felvenni."}</div></div>${isAdmin()?itemAdmin():""}`;
-  const items = sortedItems(), mode = S.sortMode, canDrag = false, pins = pinnedIds();
-  return `<div class="seg sortseg" role="radiogroup" aria-label="Sorrend">${[["recent","Legutóbbi"],["abc","ABC"]].map(([k,l])=>`<button class="${mode===k?"on":""}" data-act="sortMode" data-m="${k}" role="radio" aria-checked="${mode===k}">${l}</button>`).join("")}</div>
+  const items = sortedItems(), canDrag = false, pins = pinnedIds(), q = (S.f.invQ||"").trim();
+  return `<div class="invsearch"><span class="ico" aria-hidden="true">🔍</span><input id="invQ" type="search" enterkeyhint="search" autocomplete="off" data-f="f.invQ" data-rr="1" value="${esc(S.f.invQ||"")}" placeholder="Keresés…" aria-label="Keresés a készletben">${q?`<button class="clr" data-act="invQClear" aria-label="Keresés törlése">✕</button>`:""}</div>
+  ${q && !items.length ? `<div class="card"><div class="empty">Nincs találat: „${esc(q)}”</div></div>` : ""}
   ${canDrag?`<div class="small muted">Fogd meg a ⠿ jelet, és húzd a tételt a helyére.</div>`:""}
-  <section class="card"><div class="list" id="itemList">${items.map(it=>{
+  ${items.length ? `<section class="card"><div class="list" id="itemList">${items.map(it=>{
     const low = it.min>0 && (it.stock||0) < it.min, open = S.openItem===it.id;
     return `<div class="item ${open?"open":""}" data-iid="${esc(it.id)}" ${open?"":`data-act="itemOpen" data-id="${esc(it.id)}" role="button" tabindex="0" aria-expanded="false"`}>
       <div class="head" ${open?`data-act="itemOpen" data-id="${esc(it.id)}" role="button" tabindex="0" aria-expanded="true" style="cursor:pointer"`:""}>${canDrag && !open?`<span class="drag" aria-label="Áthelyezés" title="Húzd a helyére">⠿</span>`:""}<span class="grow">${pins.includes(it.id)?'<span aria-label="Kitűzve" title="Kitűzve">📌 </span>':""}<b>${esc(it.name)}</b></span>
@@ -1986,7 +1992,7 @@ function itemsView(){
         <div class="small"><b>Beérkezések:</b> ${(it.inLog||[]).length ? (it.inLog||[]).map(e=>`<br>${tsLabel(e.at)} · <b>+${fmtN(e.qty)} ${U(it)}</b> · ${esc(staffName(e.by))}`).join("") : "még nincs rögzítve (ha a Készleten értéket növeled, beérkezésként kerül ide)."}</div>
         <button class="btn ${pins.includes(it.id)?"":"ghost"}" style="width:100%" data-act="pinToggle" data-id="${esc(it.id)}">${pins.includes(it.id) ? "📌 Kitűzés levétele" : `📌 Kitűzés az első helyekre (${pins.length}/3)`}</button>
         ${isAdmin()?`<hr>${itemForm(it)}`:""}`:""}
-    </div>`;}).join("")}</div></section>${isAdmin()?itemAdmin():""}`;
+    </div>`;}).join("")}</div></section>` : ""}${isAdmin()?itemAdmin():""}`;
 }
 function itemForm(it){
   const p = "e_"+it.id+".";
@@ -2620,7 +2626,7 @@ function settingsView(){
 const cfgRef = "config/main";
 async function saveCfg(patch){ const next = Object.assign({}, S.cfg, patch); next.emails = staffEmails(next.staff); S.cfg = next; render(); await write(cfgRef, r => r.set(next)); }
 const RO_FIELDS = new Set(["cashDate","tempDate","f.pinIn2","f.pinA","f.pinB","f.pinTrust","f.lgEm","f.lgPw"]);
-const RO_OK = new Set(["vchOpen","vchBack","vchOpenOne","vchClose","vchUsedT","vchSortSet","dimToggle","preOpen","apkDl","tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","sortMode","celebDemo","cashWeek","stockStep","msgOpen","msgWall","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
+const RO_OK = new Set(["vchOpen","vchBack","vchOpenOne","vchClose","vchUsedT","vchSortSet","dimToggle","preOpen","apkDl","tmrSet","tmrAdd","tmrStop","nav","roWk","pwChange","goSub","fbLogin","pickMe","pinBack","pinEnter","pinCreate","switchMe","webOpen","webBack","loyOpen","loyBack","loyReset","loyFind","loyScan","loyScanCancel","fbLogout","fbRetry","lgMode","fbVerified","fbResend","dismiss","sound","wake","personCal","personCalClose","personMonth","week","shiftHist","shiftHistClose","calStep","invTab","itemOpen","ologStep","bakeToggle","bakeOrdToggle","wasteStep","movesFilter","invQClear","celebDemo","cashWeek","stockStep","msgOpen","msgWall","unStep","unOpen","goUnavail","ologOpen","goLeltar","cashPopClose","cashOfferLater","goShift","invClose","forgetLogins"]);
 const A = {
   async pultLoyFind(){ const Q = pultS(); try{ await pultLoySet(await loyResolve(Q.loyIn)); }catch(e){ toast(e.message || "Nem sikerült."); } },
   pultLoyScan(){ loyScanCb = ph => loyKey(ph).then(k => pultLoySet({ph, k, via: "qr"})); loyScanStart(); },
@@ -2824,7 +2830,7 @@ const A = {
   async webTest(){ await pubWrite({test: !(S.pub||{}).test}); toast((S.pub||{}).test ? "Tesztüzem bekapcsolva: nyitvatartáson kívül is lehet rendelni." : "Tesztüzem kikapcsolva."); },
   async webPause(){ await pubWrite({paused: !(S.pub||{}).paused}); toast((S.pub||{}).paused ? "Az online rendelés szünetel." : "Az online rendelés újra fogad."); },
 
-  nav(d){ S.tab = d.tab; S.sub = null; S.personCal = null; window.scrollTo(0,0); render(); },
+  nav(d){ if(d.tab !== S.tab) S.f.invQ = ""; S.tab = d.tab; S.sub = null; S.personCal = null; window.scrollTo(0,0); render(); },
   goSub(d){ S.tab = "more"; S.sub = d.sub || null; if(d.sub==="cash") S.cashDraft=null; window.scrollTo(0,0); render(); if(d.sub==="msgs") markRead(); },
   invStart(){ const lt = leltarToday() || {name:"Soron kívüli leltár", items:S.items};
     const ids = lt.items.filter(i => i.lastCountDate !== today()).sort((a,b)=>a.name.localeCompare(b.name,"hu")).map(i => i.id);
@@ -3069,7 +3075,7 @@ const A = {
     const added = pins.includes(d.id); S.cfg.pinned = pins; S.openItem = null; render();
     await saveCfg({pinned: pins}).catch(()=>{}); toast(added ? `${it.name} kitűzve, a lista elején jelenik meg.` : `${it.name}: kitűzés levéve.`); },
   movesFilter(d){ S.movesFilter = d.v || ""; render(); },
-  sortMode(d){ S.sortMode = d.m; ls.set("bufe.sort", d.m); S.openItem = null; render(); },
+  invQClear(){ S.f.invQ = ""; S.openItem = null; render(); const el = document.getElementById("invQ"); if(el) el.focus(); },
   celebDemo(d){ celebrate(d.l, d.l==="all" ? 251000 : 185000, today(), true); },
   async ytSave(){ const v = Math.round(num(S.f.ytAmt)); if(!(v>0)) return toast("Adj meg egy összeget forintban."); delete S.f.ytAmt; await saveCfg({yearTop:{year:today().slice(0,4), amount:v, date:null, by:S.me, at:Date.now()}}); toast(`Éves rekord beállítva: ${ft(v)}`); },
   async atSave(){ const v = Math.round(num(S.f.atAmt)); if(!(v>0)) return toast("Adj meg egy összeget forintban."); delete S.f.atAmt; await saveCfg({allTime:{amount:v, date:null, by:S.me, at:Date.now()}}); toast(`All-time rekord beállítva: ${ft(v)}`); },
