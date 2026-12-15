@@ -2564,7 +2564,8 @@ function staffEditor(){
   <button class="btn sm ghost" data-act="staffToggle" data-id="${esc(s.id)}">${s.active===false?"Aktivál":"Inaktivál"}</button></div>
   ${BACKEND==="fb"?`<div class="small ${s.email?"muted":""}">${s.email?"Belépés: "+esc(s.email):"⚠ Nincs e-mail cím, így nem tud belépni."}</div>`:""}
   ${fbOwner?`<div class="row"><select id="role_${esc(s.id)}" data-role="${esc(s.id)}" aria-label="Jogosultság" class="grow">${ROLES.map(([k,l])=>`<option value="${k}" ${roleOf(s)===k?"selected":""}>${l}</option>`).join("")}</select></div>
-  <div class="row"><input id="em_${esc(s.id)}" type="email" class="grow" style="min-width:0" placeholder="e-mail cím a belépéshez" aria-label="${esc(s.name)} e-mail címe" data-f="f.em_${esc(s.id)}" value="${esc(S.f["em_"+s.id] ?? (s.email||""))}"><button class="btn sm" data-act="staffEmail" data-id="${esc(s.id)}">Mentés</button></div>`
+  <div class="row"><input id="em_${esc(s.id)}" type="email" class="grow" style="min-width:0" placeholder="e-mail cím a belépéshez" aria-label="${esc(s.name)} e-mail címe" data-f="f.em_${esc(s.id)}" value="${esc(S.f["em_"+s.id] ?? (s.email||""))}"><button class="btn sm" data-act="staffEmail" data-id="${esc(s.id)}">Mentés</button></div>
+  ${s.pinHash ? `<div class="row"><span class="grow small muted">Van közös fiókos jelszava (névválasztós belépés).</span><button class="btn sm ${S.pinRst===s.id?"dng":"ghost"}" data-act="staffPinAsk" data-id="${esc(s.id)}">${S.pinRst===s.id?"Biztosan törlöd?":"Elfelejtett jelszó törlése"}</button></div>` : ""}`
    : (BACKEND!=="fb" && isOwnerish()?`<div class="row"><button class="btn sm ghost" data-act="staffAdmin" data-id="${esc(s.id)}">${s.admin?"Admin el":"Admin"}</button></div>`:"")}
   </div>`).join("")||'<div class="empty">Még senki.</div>'}</div>
   <div class="row"><input id="newStaff" class="grow" placeholder="Név" data-f="f.newStaff" value="${esc(S.f.newStaff||"")}"><button class="btn pri" data-act="staffAdd">Hozzáad</button></div></section>`;
@@ -2878,6 +2879,7 @@ const A = {
   async staffRole(d, el){ const r = el.value, s = S.cfg.staff.find(x=>x.id===d.id); if(!s) return;
     if(roleOf(s)==="owner" && r!=="owner" && S.cfg.staff.filter(x=>roleOf(x)==="owner").length<=1) { render(); return toast("Legalább egy Admin (főfiók) kell."); }
     await saveCfg({staff: S.cfg.staff.map(x => x.id===d.id ? {...x, role:r, admin:(r==="admin"||r==="owner")} : x)}); toast(`${s.name}: ${roleName(r)}`); },
+  staffPinAsk(d){ if(!isOwnerish()) return; if(S.pinRst !== d.id){ S.pinRst = d.id; render(); setTimeout(()=>{ if(S.pinRst === d.id){ S.pinRst = null; render(); } }, 5000); return; } S.pinRst = null; return A.staffPinReset(d); },
   async staffPinReset(d){ const s = S.cfg.staff.find(x=>x.id===d.id); if(!s) return; await saveCfg({staff: S.cfg.staff.map(x => { if(x.id!==d.id) return x; const y = {...x}; delete y.pinHash; return y; })}); toast(`${s.name}: jelszó törölve, a következő belépéskor újat kell megadni.`); },
   async pwChange(){ const s = S.cfg.staff.find(x=>x.id===S.me); if(!s) return; const o = S.f.pwOld||"", a = S.f.pwNew||"", b = S.f.pwNew2||"";
     if(s.pinHash && await pinHash(s.id, o) !== s.pinHash) return toast("A jelenlegi jelszó hibás.");
