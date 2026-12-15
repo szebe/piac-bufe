@@ -16,7 +16,7 @@ await p.selectOption('#whAddSel', sz.id); await p.fill('#whAddQ', '10'); await p
 ok(await p.evaluate(id => window.__store.get('items/' + id).wh.arpad, sz.id) === 10, 'Szalvéta: Árpád u. 10');
 // új, csak raktári VM tétel a Nyúl u.-ba
 await p.click('[data-act=whLoc][data-k=nyul]'); await p.fill('#whNewName', 'Tofu'); await p.selectOption('#whNewUnit', 'kg'); await p.click('[data-act=whNewOwn][data-k=v]'); await p.fill('#whAddQ', '5'); await p.click('[data-act=whAdd]'); await p.waitForTimeout(300);
-const tofu = await p.evaluate(()=>(S.whItems||[]).find(i=>i.name==='Tofu'));
+let tofu = await p.evaluate(()=>(S.whItems||[]).find(i=>i.name==='Tofu'));
 ok(tofu && tofu.whOnly && tofu.own === 'v' && tofu.wh.nyul === 5, 'új raktári tétel: Tofu 5 kg (VM), Nyúl u.');
 ok(await p.evaluate(n => S.items.length === n && !S.items.some(i=>i.name==='Tofu'), nBufe), 'a raktári tétel nem kerül a büfé listájába, leltárába');
 await p.evaluate(()=>{ S.invTab='stock'; render(); }); ok(!/Tofu/.test(await p.textContent('#itemList')), 'büfé Készlet listában nincs Tofu'); await p.evaluate(()=>{ S.invTab='wh'; render(); });
@@ -44,8 +44,24 @@ ok(/Raktárban: Árpád u\. 6 karton · Nyúl u\. 4 karton/.test(await p.textCon
 // összesítő
 await p.evaluate(()=>{ S.invTab='wh'; S.whLoc='sum'; render(); }); await p.waitForTimeout(100);
 const sum = await p.textContent('#app');
-ok(/Szalvéta[\s\S]*6[\s\S]*4/.test(sum) && /Tofu[\s\S]*🌱 VM/.test(sum), 'Összesítő: büfé / Árpád / Nyúl / összesen');
+ok(/Szalvéta[\s\S]*Árpád u\. 6 · Nyúl u\. 4/.test(sum) && /Tofu[\s\S]*🌱 VM/.test(sum), 'Összesítő: helyenkénti bontás és összesen');
+// összesítő: koppintásra módosítható helyenként
+await p.click(`[data-act=whSumOpen][data-id="${sz.id}"]`); await p.waitForTimeout(100);
+ok(await p.isVisible(`#sq_bufe_${sz.id}`) && await p.isVisible(`#sq_arpad_${sz.id}`) && await p.isVisible(`#sq_nyul_${sz.id}`), 'Összesítő: koppintásra Büfé / Árpád u. / Nyúl u. mennyiség választó');
+const stS = await p.evaluate(id => S.items.find(i=>i.id===id).stock, sz.id);
+await p.selectOption(`#sq_arpad_${sz.id}`, '7'); await p.waitForTimeout(250);
+ok(await p.evaluate(id => window.__store.get('items/' + id).wh.arpad, sz.id) === 7, 'Összesítőből: Árpád u. → 7');
+if(!(await p.$(`#sq_bufe_${sz.id}`))) await p.click(`[data-act=whSumOpen][data-id="${sz.id}"]`);
+await p.selectOption(`#sq_bufe_${sz.id}`, String(stS + 1)); await p.waitForTimeout(250);
+ok(await p.evaluate(id => window.__store.get('items/' + id).stock, sz.id) === stS + 1, 'Összesítőből: büfé készlet +1');
+await p.click(`[data-act=whSumOpen][data-id="${tofu.id}"]`); await p.waitForTimeout(100);
+await p.fill(`#whEdName_${tofu.id}`, 'Tofu natúr'); await p.click(`[data-act=whEdSave][data-id="${tofu.id}"]`); await p.waitForTimeout(250);
+ok(await p.evaluate(id => window.__store.get('items/' + id).name, tofu.id) === 'Tofu natúr', 'raktári tétel átnevezése az Összesítőből');
+await p.evaluate(()=>{ render(); });
 await p.screenshot({path: __dirname + '/../shot85a.png', fullPage: true});
+await p.setViewportSize({width:400,height:860}); await p.evaluate(()=>{ S.f.whSumOpen = null; render(); }); await p.waitForTimeout(100);
+ok(await p.evaluate(()=>document.documentElement.scrollWidth <= 400), 'telefonon nem lóg ki az Összesítő');
+await p.screenshot({path: __dirname + '/../shot85b.png', fullPage: true}); await p.setViewportSize({width:900,height:1000});
 // mozgások
 await p.evaluate(()=>{ S.invTab='moves'; render(); }); await p.waitForTimeout(100);
 ok(/átvitel/.test(await p.textContent('#app')) && /Árpád u\. → Büfé/.test(await p.textContent('#app')), 'Mozgások: átvitel Árpád u. → Büfé');
@@ -62,10 +78,10 @@ await p.evaluate(id => { S.pe.items[0].itemId = id; S.pe.pay = 'kartya'; render(
 const stB = await p.evaluate(id => S.items.find(i=>i.id===id).stock, sz.id);
 await p.selectOption('#pl_0', 'arpad'); await p.waitForTimeout(100); await p.click('[data-act=pSave]'); await p.waitForTimeout(400);
 const s2 = await p.evaluate(id => window.__store.get('items/' + id), sz.id);
-ok(s2.wh.arpad === 8 && s2.stock === stB, 'beszerzés az Árpád u.-ba: raktár +2, a büfé készlete nem változik');
+ok(s2.wh.arpad === 9 && s2.stock === stB, 'beszerzés az Árpád u.-ba: raktár +2, a büfé készlete nem változik');
 const pid = await p.evaluate(()=>S.purch.find(x=>x.supplier==='Metro').id);
 await p.click(`[data-act=pOpen][data-id="${pid}"]`); await p.click('[data-act=pDel]'); await p.click('[data-act=pDel]'); await p.waitForTimeout(400);
-ok(await p.evaluate(id => window.__store.get('items/' + id).wh.arpad, sz.id) === 6, 'beszerzés törlése: a raktár is visszaáll');
+ok(await p.evaluate(id => window.__store.get('items/' + id).wh.arpad, sz.id) === 7, 'beszerzés törlése: a raktár is visszaáll');
 // levétel a listáról (0 mennyiségnél), raktári tétel törlése, ha sehol sincs
 await p.evaluate(()=>{ S.tab='stock'; S.sub=null; S.invTab='wh'; S.whLoc='nyul'; render(); }); await p.click(`[data-act=whOpen][data-id="${tofu.id}"]`); await p.selectOption(`#whq_${tofu.id}`, '0'); await p.waitForTimeout(250);
 await p.click(`[data-act=whOpen][data-id="${tofu.id}"]`); await p.click(`[data-act=whRemove][data-id="${tofu.id}"]`); await p.click(`[data-act=whRemove][data-id="${tofu.id}"]`); await p.waitForTimeout(300);

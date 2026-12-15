@@ -1891,10 +1891,23 @@ function whView(){ const loc = S.whLoc || "arpad", adm = isAdmin(), ro = isReado
   const seg = `<div class="seg peat" role="tablist" aria-label="Raktár">${[...WH.map(w => [w[0], w[2]]), ["sum", "Összesítő"]].map(([k, l]) => `<button role="tab" class="${loc===k?"on":""}" aria-selected="${loc===k}" data-act="whLoc" data-k="${k}">${l}</button>`).join("")}</div>`;
   if(loc === "sum"){ const list = allItems().filter(it => WH.some(w => inWh(it, w[0]))).sort((a, b) => a.name.localeCompare(b.name, "hu"));
     let val = 0;
-    const rows = list.map(it => { const b = it.whOnly ? null : num(it.stock), q = WH.map(w => whQ(it, w[0])), tot = (b || 0) + q.reduce((a, x) => a + x, 0); if(adm && num(it.cost) > 0) val += tot * num(it.cost);
-      return `<tr><td><b>${esc(it.name)}</b>${it.own === "v" ? ' <span class="pill vmtag">🌱 VM</span>' : ""}</td><td class="r">${b == null ? "–" : fmtN(b)}</td>${q.map(x => `<td class="r">${fmtN(x)}</td>`).join("")}<td class="r"><b>${fmtN(tot)}</b> <span class="small muted">${esc(U(it))}</span></td></tr>`; }).join("");
-    return seg + `<section class="card" style="overflow-x:auto">${list.length ? `<table class="tbl"><thead><tr><th>Tétel</th><th class="r">Büfé</th>${WH.map(w => `<th class="r">${esc(w[2])}</th>`).join("")}<th class="r">Összesen</th></tr></thead><tbody>${rows}</tbody></table>
-      ${adm && val ? `<div class="row" style="margin-top:8px"><span class="grow">Teljes készletérték (beszerzési áron)</span><b>${ft(Math.round(val))}</b></div>` : ""}` : `<div class="muted small">Még nincs tétel a raktárakban.</div>`}</section>`; }
+    // telefonon is elfér: soronként a hely szerinti bontás; koppintásra kinyílik, és helyenként módosítható (büfé, Árpád u., Nyúl u.)
+    const rows = list.map(it => { const b = it.whOnly ? null : num(it.stock), q = WH.map(w => whQ(it, w[0])), tot = (b || 0) + q.reduce((a, x) => a + x, 0), open = S.f.whSumOpen === it.id; if(adm && num(it.cost) > 0) val += tot * num(it.cost);
+      const parts = [...(b == null ? [] : [`Büfé ${fmtN(b)}`]), ...WH.map((w, j) => inWh(it, w[0]) ? `${w[2]} ${fmtN(q[j])}` : "").filter(Boolean)].join(" · ");
+      return `<div class="item ${open ? "open" : ""}"><div class="head" data-act="whSumOpen" data-id="${esc(it.id)}" role="button" tabindex="0" aria-expanded="${open}" style="cursor:pointer"><span class="grow"><b>${esc(it.name)}</b>${it.own === "v" ? ' <span class="pill vmtag">🌱 VM</span>' : ""}<br><span class="small muted">${parts}</span></span>
+        <span class="num" style="text-align:right"><b>${fmtN(tot)}</b> <span class="small muted">${esc(U(it))}</span></span><span class="chev" aria-hidden="true">›</span></div>
+        ${open ? `<div class="stack" style="gap:8px;padding:6px 0">
+          ${ro ? "" : `${b == null ? "" : `<label class="qsel"><span>Büfé: ${fmtN(b)} ${esc(U(it))}</span><span aria-hidden="true">▾</span><select id="sq_bufe_${esc(it.id)}" data-qty="${esc(it.id)}" aria-label="Büfé készlet módosítása">${qtyOptions(it)}</select></label>`}
+          ${WH.map((w, j) => `<label class="qsel"><span>${esc(w[2])}: ${inWh(it, w[0]) ? `${fmtN(q[j])} ${esc(U(it))}` : "nincs ebben a raktárban"}</span><span aria-hidden="true">▾</span><select id="sq_${w[0]}_${esc(it.id)}" data-whq="${esc(it.id)}" data-loc="${w[0]}" aria-label="${esc(w[1])} mennyiség módosítása">${qtyOptions({...it, stock: q[j]})}</select></label>`).join("")}
+          ${it.whOnly ? `<div class="row" style="flex-wrap:wrap;gap:6px"><input id="whEdName_${esc(it.id)}" data-f="f.whEdName" value="${esc(S.f.whEdName ?? it.name)}" placeholder="Név" style="flex:2;min-width:140px" autocomplete="off">
+              <select id="whEdUnit_${esc(it.id)}" data-f="f.whEdUnit" style="width:100px">${[...new Set([...UNITS, U(it)])].map(u => `<option value="${u}" ${(S.f.whEdUnit || U(it)) === u ? "selected" : ""}>${u}</option>`).join("")}</select>
+              <div class="seg peat sm" role="group" aria-label="Kié">${[["b","Büfé"],["v","🌱 VM"]].map(([k,l]) => `<button class="${(S.f.whEdOwn || it.own || "b")===k?"on":""}" aria-pressed="${(S.f.whEdOwn || it.own || "b")===k}" data-act="whEdOwn" data-k="${k}">${l}</button>`).join("")}</div>
+              <button class="btn sm pri" data-act="whEdSave" data-id="${esc(it.id)}">Mentés</button></div>` : `<div class="small muted">Név, egység, minimum: Készlet → Büfé fülön, a tételnél.</div>`}
+          <div class="small muted">Átvitel a raktárak és a büfé között: a raktár fülön, a tételre koppintva.</div>`}
+          ${adm && num(it.cost) > 0 ? `<div class="small muted">Beszerzési ár: ${ft(it.cost)}/${esc(U(it))} · érték: ${ft(Math.round(tot * num(it.cost)))}</div>` : ""}
+        </div>` : ""}</div>`; }).join("");
+    return seg + `<section class="card">${list.length ? `<div class="list">${rows}</div>
+      ${adm && val ? `<div class="row" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><span class="grow">Teljes készletérték (beszerzési áron)</span><b>${ft(Math.round(val))}</b></div>` : ""}` : `<div class="muted small">Még nincs tétel a raktárakban.</div>`}</section>`; }
   const list = allItems().filter(it => inWh(it, loc)).sort((a, b) => a.name.localeCompare(b.name, "hu"));
   let val = 0; list.forEach(it => { if(num(it.cost) > 0) val += whQ(it, loc) * num(it.cost); });
   const other = WH.find(w => w[0] !== loc)[0];
@@ -2925,6 +2938,12 @@ const A = {
   whLoc(d){ S.whLoc = d.k; S.f.whOpen = null; render(); },
   whOpen(d){ S.f.whOpen = S.f.whOpen === d.id ? null : d.id; S.f.whN = ""; S.f.whRemSure = null; render(); },
   whNewOwn(d){ S.f.whNewOwn = d.k; render(); },
+  whSumOpen(d){ S.f.whSumOpen = S.f.whSumOpen === d.id ? null : d.id; ["whEdName","whEdUnit","whEdOwn"].forEach(k => delete S.f[k]); render(); },
+  whEdOwn(d){ S.f.whEdOwn = d.k; render(); },
+  async whEdSave(d){ const it = allItems().find(i => i.id === d.id); if(!it) return; const name = String(S.f.whEdName ?? it.name).trim().slice(0, 60);
+    if(!name) return toast("Adj nevet a tételnek."); if(allItems().some(i => i.id !== it.id && pNorm(i.name) === pNorm(name))) return toast("Ilyen nevű tétel már van.");
+    const patch = {name, unit: S.f.whEdUnit || U(it), own: (S.f.whEdOwn || it.own || "b") === "v" ? "v" : "b"}; Object.assign(it, patch); ["whEdName","whEdUnit","whEdOwn"].forEach(k => delete S.f[k]); render();
+    await write("items/" + it.id, r => r.update({...patch, changedAt: Date.now()})); toast("Mentve."); },
   async whMove(d){ const it = allItems().find(i => i.id === d.id), loc = S.whLoc || "arpad", n = Math.round(num(S.f.whN) * 100) / 100; if(!it) return;
     if(!(n > 0)) return toast("Írd be a mennyiséget.");
     if(d.to === "in"){ await whSet(it, loc, whQ(it, loc) + n, {type: "be", qty: n}); S.f.whN = ""; render(); return toast(`${it.name}: +${fmtN(n)} ${U(it)} – ${whName(loc, true)}`); }
