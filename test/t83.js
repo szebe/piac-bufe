@@ -1,4 +1,4 @@
-// Vegán Malac bevételek: Több menü → tételek → lezárás → felugró ablak (szundi) → Beütöttem → aznapi kasszazárásnál külön sor, levonva a büfé forgalmából
+// Vegán Malac bevételek: Több menü → tételek → lezárás → felugró ablak (szundi) → Beütöttem → aznapi kasszazárásnál külön sor, hozzáadva a pénztárgép szerinti forgalomhoz
 // Futtatás: python3 build.py && python3 test/make-mock.py && PW=$(npm root -g)/playwright node test/t83.js
 const { chromium } = require(process.env.PW||'playwright');
 let fail = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'HIBA ') + m); if(!c) fail++; };
@@ -48,10 +48,10 @@ ok(v.entered === true && v.enteredDay === await p.evaluate(()=>today()) && !(awa
 // kasszazárás
 await p.evaluate(()=>{ S.cashDate = today(); A.goSub({sub:'cash'}); }); await p.waitForTimeout(250);
 const ct = await p.textContent('.cashtbl');
-ok(/Teljes napi forgalom \(pénztárgép\)\s*50\s?000 Ft/.test(ct), 'pénztárgép szerinti forgalom: 50 000 Ft');
-ok(/Ebből Vegán Malac bevétel[\s\S]*−\s?15\s?000 Ft/.test(ct), 'külön sor: Ebből Vegán Malac bevétel − 15 000 Ft');
-ok(/Piac Büfé napi forgalma\s*35\s?000 Ft/.test(ct), 'Piac Büfé napi forgalma: 35 000 Ft');
-ok(await p.evaluate(()=>cashTotal(S.cash.find(c=>c.date===today()))) === 35000, 'statisztikák/rangsor a büfé forgalmával számol');
-ok(await p.evaluate(()=>{ const r = driveRow(S.cash.find(c=>c.date===today())); return r.vm === 15000 && r.buffe === 35000 && r.total === 50000; }), 'táblázat-export: vm és buffe mező');
+ok(/Piac Büfé napi forgalma\s*50\s?000 Ft/.test(ct), 'Piac Büfé napi forgalma = készpénz + kártya: 50 000 Ft (a VM nem vonódik le)');
+ok(/Vegán Malac bevétel \(beütve\)[\s\S]*\+\s?15\s?000 Ft/.test(ct), 'külön sor: Vegán Malac bevétel + 15 000 Ft');
+ok(/Teljes napi forgalom \(pénztárgép\)\s*65\s?000 Ft/.test(ct), 'pénztárgép szerinti forgalom: 65 000 Ft');
+ok(await p.evaluate(()=>cashTotal(S.cash.find(c=>c.date===today()))) === 50000, 'statisztikák/rangsor a büfé forgalmával számol');
+ok(await p.evaluate(()=>{ const r = driveRow(S.cash.find(c=>c.date===today())); return r.vm === 15000 && r.buffe === 50000 && r.total === 65000; }), 'táblázat-export: vm és buffe mező');
 await p.screenshot({path: __dirname + '/../shot83b.png', fullPage: true});
 console.log(fail ? `\n${fail} HIBA` : '\nMINDEN OK'); await b.close(); process.exit(fail ? 1 : 0); })();

@@ -1166,7 +1166,9 @@ function openReqs(){ return S.reqs.filter(r => r.status === "nyitott" && r.date 
 function prevCash(date){ return S.cash.filter(c => c.date < date && c.close!=null && c.close!=="").sort((a,b)=> a.date < b.date ? 1 : -1)[0]; }
 /* ---------- Vegán Malac Kifőzde bevételei (ugyanaz a cég, de külön kell kezelni) ----------
    Több → Vegán Malac bevételek: napi tételek → „Nap lezárása” → felugró ablak a pultnál („Kérlek, üssétek be a pénztárgépbe!…”), szundizható.
-   Amikor valaki „Beütöttem” gombot nyom, azon a napon a kasszazárásnál ez külön sorban levonódik a büfé forgalmából. */
+   Amikor valaki „Beütöttem” gombot nyom, azon a napon a kasszazárásnál külön sorban jelenik meg.
+   A VM pénze nem kerül a büfé kasszájába (csak a pénztárgépbe ütik be), ezért a büfé forgalma = készpénz + kártya,
+   a pénztárgép szerinti teljes forgalom = büfé forgalma + VM beütött bevétele. */
 const vmPending = () => (S.vegan || []).filter(v => v.closed && !v.entered && vmSum(v) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
 // hol ugorjon fel: a piaci telefonon (Admin főfiók) és annál, aki ma be van osztva műszakra
 const vmHere = () => invNotifyHere() || shiftOf(today()).some(e => e.staffId === S.me);
@@ -2134,8 +2136,8 @@ function loadCashDraft(){
 }
 const MEDAL_GOLD = `<svg class="medal" viewBox="0 0 34 34" aria-hidden="true"><path d="M10 2h5l2 8-5 3zM24 2h-5l-2 8 5 3z" fill="#b3261e"/><circle cx="17" cy="21" r="11" fill="#e4a92a" stroke="#8a5a00" stroke-width="2"/><path d="M17 14l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#fff6d8"/></svg>`;
 const MEDAL_SILVER = `<svg class="medal" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="19" r="10" fill="#cfd6d9" stroke="#6b7a80" stroke-width="2"/><text x="17" y="23" text-anchor="middle" font-size="11" font-weight="800" fill="#3d4a50" font-family="system-ui,sans-serif">2</text></svg>`;
-// a büfé forgalma: a Vegán Malac aznap beütött bevétele nélkül (rangsor, ünneplés, export)
-function cashTotal(h){ const r = cashCalc(h, prevCash(h.date)); return r.total == null ? null : r.total - vmTotal(h.date); }
+// a büfé forgalma (rangsor, ünneplés, export): készpénz + kártya – a Vegán Malac pénze nincs a kasszában, így nem kell levonni
+function cashTotal(h){ return cashCalc(h, prevCash(h.date)).total; }
 const MEDAL_TROPHY = `<svg class="medal" viewBox="0 0 34 34" aria-hidden="true"><path d="M9 5h16v6a8 8 0 0 1-16 0z" fill="#e4a92a" stroke="#8a5a00" stroke-width="2"/><path d="M9 7H5a4 4 0 0 0 4 6M25 7h4a4 4 0 0 1-4 6" fill="none" stroke="#8a5a00" stroke-width="2"/><path d="M15 19h4v5h-4z" fill="#8a5a00"/><path d="M10 25h14v4H10z" fill="#5a3a00"/></svg>`;
 const MEDAL_CROWN = `<svg class="medal" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="gcr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe17a"/><stop offset=".5" stop-color="#e4a92a"/><stop offset="1" stop-color="#b8740a"/></linearGradient></defs><circle cx="17" cy="17" r="16" fill="#1b1b1b"/><path d="M7 23l-1-11 6 5 5-8 5 8 6-5-1 11z" fill="url(#gcr)" stroke="#fff3c4" stroke-width="1"/><circle cx="12" cy="20" r="1.4" fill="#b3261e"/><circle cx="17" cy="19" r="1.6" fill="#1d7a3e"/><circle cx="22" cy="20" r="1.4" fill="#b3261e"/></svg>`;
 function allCashTotals(){ return S.cash.map(c=>({d:c.date, t:cashTotal(c)})).filter(x=>x.t!=null); }
@@ -2190,7 +2192,7 @@ function cashPopView(){
 }
 /* ---- Google Táblázat szinkron ---- */
 function driveRow(c){ const r = cashCalc(c, prevCash(c.date)), d = parseYmd(c.date);
-  return { date:c.date, nap:DAYS[d.getDay()], close:c.close, card:c.card, exp:r.exp, expList:(c.exp||[]).map(e=>`${e.name}: ${e.amt}`).join("; "), wd:r.wd, wdList:[...(c.wd||[]).map(e=>`${e.note||"kivét"}: ${e.amt}${e.by?" ("+staffName(e.by)+")":""}`), ...(c.wdAfter||[]).map(e=>`zárás után – ${e.note||"kivét"}: ${e.amt}${e.by?" ("+staffName(e.by)+")":""}`)].join("; "), cashT:r.cashT, total:r.total, vm: vmTotal(c.date), buffe: r.total == null ? null : r.total - vmTotal(c.date), by:staffName(c.by), at:c.at ? new Date(c.at).toLocaleString("hu-HU") : "" }; }
+  return { date:c.date, nap:DAYS[d.getDay()], close:c.close, card:c.card, exp:r.exp, expList:(c.exp||[]).map(e=>`${e.name}: ${e.amt}`).join("; "), wd:r.wd, wdList:[...(c.wd||[]).map(e=>`${e.note||"kivét"}: ${e.amt}${e.by?" ("+staffName(e.by)+")":""}`), ...(c.wdAfter||[]).map(e=>`zárás után – ${e.note||"kivét"}: ${e.amt}${e.by?" ("+staffName(e.by)+")":""}`)].join("; "), cashT:r.cashT, total: r.total == null ? null : r.total + vmTotal(c.date), vm: vmTotal(c.date), buffe: r.total, by:staffName(c.by), at:c.at ? new Date(c.at).toLocaleString("hu-HU") : "" }; }
 const driveTargets = () => ((S.drive && S.drive.targets) || []).filter(t => t && t.url && t.key);
 async function drivePushOne(t, rows){
   const res = await fetch(t.url, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify({key:t.key, rows})});
@@ -2415,7 +2417,7 @@ function veganView(){ const F = S.f, d = F.vmDate || today(), id = d, v = (S.veg
   if(!locked && !isReadonly()){ const L = F.vmItems; if(!L.length || num(L[L.length - 1].amt) > 0) L.push({amt:""}); }
   const its = locked ? F.vmItems.filter(e => num(e.amt) > 0) : F.vmItems, sum = its.reduce((a, e) => a + num(e.amt), 0);
   const status = !v || !v.closed ? "" : v.entered
-    ? `<div class="note i">✓ Beütve a pénztárgépbe: ${esc(staffName(v.enteredBy) || "")}, ${tsLabel(v.enteredAt)}. A ${esc(fmtDay(v.enteredDay).split(",")[0])} kasszazárásnál külön Vegán Malac bevételként szerepel, a büfé forgalmából levonva.</div>`
+    ? `<div class="note i">✓ Beütve a pénztárgépbe: ${esc(staffName(v.enteredBy) || "")}, ${tsLabel(v.enteredAt)}. A ${esc(fmtDay(v.enteredDay).split(",")[0])} kasszazárásnál külön Vegán Malac bevételként szerepel (a büfé forgalmát nem csökkenti).</div>`
     : `<div class="note w">Lezárva (${esc(staffName(v.closedBy) || "")}, ${tsLabel(v.closedAt)}). A pultnál felugró ablak kéri a beütést – még nem ütötték be.</div>`;
   const hist = (S.vegan||[]).filter(x => x.closed).slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 12);
   return header("Vegán Malac bevételek") + `<div class="stack">${back}
@@ -2449,9 +2451,9 @@ function cashView(){
       ${cashRow("card", "Bankkártyás forgalom", c.card===""||c.card==null ? null : ft(c.card))}
       ${(() => { const vm = vmFor(S.cashDate), vt = vm.reduce((a, v) => a + vmSum(v), 0);
         if(!vt) return `<tr><td><b>Teljes napi forgalom</b></td><td class="r"><b>${r.total==null?"—":ft(r.total)}</b></td></tr>`;
-        return `<tr><td>Teljes napi forgalom (pénztárgép)</td><td class="r">${r.total==null?"—":ft(r.total)}</td></tr>
-          <tr class="vmrow"><td>🌱 Ebből Vegán Malac bevétel<br><span class="small muted">${vm.map(v => `${fmtDay(v.date).split(",")[0]}: ${ft(vmSum(v))}`).join(" · ")}</span></td><td class="r"><b>− ${ft(vt)}</b></td></tr>
-          <tr><td><b>Piac Büfé napi forgalma</b></td><td class="r"><b>${r.total==null?"—":ft(r.total - vt)}</b></td></tr>`; })()}
+        return `<tr><td><b>Piac Büfé napi forgalma</b></td><td class="r"><b>${r.total==null?"—":ft(r.total)}</b></td></tr>
+          <tr class="vmrow"><td>🌱 Vegán Malac bevétel (beütve)<br><span class="small muted">${vm.map(v => `${fmtDay(v.date).split(",")[0]}: ${ft(vmSum(v))}`).join(" · ")}</span></td><td class="r"><b>+ ${ft(vt)}</b></td></tr>
+          <tr><td>Teljes napi forgalom (pénztárgép)</td><td class="r">${r.total==null?"—":ft(r.total + vt)}</td></tr>`; })()}
     </tbody></table>
     <div class="small muted">Koppints a ✎ jelű sorra az összeg beírásához. Az OK azonnal ment.</div>
     ${!prev?`<div class="small muted">Az első nap után számol: a készpénzes forgalomhoz az előző napi záró egyenleg kell.</div>`:""}
