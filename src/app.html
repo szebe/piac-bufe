@@ -2148,7 +2148,8 @@ function moreView(){
     ${callPlug() && call.st && call.st.sim && call.st.granted ? `<button data-act="callFront"><span class="grow">Rendelő app hívás közben<small>${call.st.front ? "BE – felvétel után az app jön előre, nem a hívásképernyő" : "KI – érintsd meg, majd kapcsold be: „Megjelenítés más alkalmazások felett”"}</small></span>${call.st.front ? "BE" : "KI"}</button>` : ""}
     ${BACKEND==="fb" ? `<button data-act="goSub" data-sub="bon"><span class="grow">Konyhai bonnyomtató<small>${prnOn() ? "Ez a tablet nyomtat" : (S.cfg.printer||{}).host ? "Beállítva · ez az eszköz nem nyomtat" : "Még nincs beállítva"}</small></span>›</button>` : ""}
     <button data-act="goSub" data-sub="settings"><span class="grow">Beállítások<small>${isAdmin()?"Kollégák, hűtők, zárva tartás":"Admin belépés"}</small></span>›</button>
-  </div>`;
+  </div>
+  <div class="small muted" id="appVer" style="text-align:center;padding:12px 0 4px">Verzió: ${window.APP_BUILT ? esc(window.APP_BUILT) : "fejlesztői"}${window.APP_VERSION ? ` · ${esc(String(window.APP_VERSION).slice(0, 7))}` : ""}</div>`;
 }
 const back = `<button class="back" data-act="goSub" data-sub="">‹ Vissza</button>`;
 function pwView(){ const s = S.cfg.staff.find(x=>x.id===S.me); if(!s) return header("Jelszó módosítása") + `<div class="stack">${back}<section class="card"><p class="muted">Előbb válaszd ki a neved.</p></section></div>`;

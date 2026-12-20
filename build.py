@@ -12,6 +12,12 @@ for name in ["src/app.html", "src/rendeles.html"]:
     if n != t: f.write_text(n, encoding="utf-8"); print("étlap frissítve:", name)
 src = (root / "src/app.html").read_text(encoding="utf-8")
 ver = hashlib.sha1(src.encode()).hexdigest()[:10]
+import datetime
+try:
+    import zoneinfo; _tz = zoneinfo.ZoneInfo("Europe/Budapest")
+except Exception:
+    _tz = datetime.timezone(datetime.timedelta(hours=1))
+built = datetime.datetime.now(_tz).strftime("%Y.%m.%d. %H:%M")  # kiadás ideje – a Több menü alján látszik
 head = f'''<!doctype html>
 <html lang="hu"><head>
 <meta charset="utf-8">
@@ -28,7 +34,7 @@ head = f'''<!doctype html>
 <script src="firebase-auth-compat.js"></script>
 <script src="firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = "{ver}";
+<script>window.APP_VERSION = "{ver}"; window.APP_BUILT = "{built}";
 if ("serviceWorker" in navigator && location.protocol === "https:" && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()))
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js?v={ver}").catch(() => {{}}));
 </script>
