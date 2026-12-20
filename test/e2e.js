@@ -182,6 +182,24 @@ async function signUp(email, password){ const r = await fetch(`${AUTH}/identityt
     await p.evaluate(d => setShift(d, [...shiftOf(d).filter(e => e.staffId !== "b"), {staffId: "tamas", start: "06:00", end: "11:30"}]), DL); await p.waitForTimeout(1500);
     const sl = await get("shifts/" + DL), ids = ents(sl).map(e => e.staffId).sort().join(",");
     ok(ids === "c,tamas" && !("entries" in sl), "shift: legacy day migrated, delete + add applied: " + ids + " " + JSON.stringify(sl).slice(0, 200)); }
+  // konyhai bon: automatikus nyomtatás valódi tranzakcióval (pultos felvétel + online elfogadás)
+  { await p.evaluate(() => { window.__prints = []; window.__bonPrinter = { print: async o => { window.__prints.push(o); return {ok: true}; } };
+      localStorage.setItem("pb.prnOn", "1"); localStorage.setItem("pb.prnSince", String(Date.now() - 1000)); });
+    await p.evaluate(() => write("config/main", r => r.merge({printer: {host: "192.168.0.250", port: 9100, cp: 18, acc: true}}))); await p.waitForTimeout(1500);
+    await p.evaluate(() => { S.sub = null; S.tab = "web"; render(); }); await p.waitForTimeout(500);
+    await p.evaluate(() => A.pultOpen()); await p.waitForTimeout(400);
+    await p.click("[data-act=pultPick][data-id=hd]"); await p.click("[data-act=pultAdd]"); await p.click("[data-act=pultEat][data-k=elvitel]"); await p.click("[data-act=pultSend]");
+    await p.waitForFunction(() => window.__prints.length >= 1, null, {timeout: 20000}).catch(() => {});
+    const pultN = await p.evaluate(() => window.__prints.length);
+    const pultDocs = (await list("weborders")).filter(o => o.src === "pult");
+    ok(pultN === 1 && pultDocs.length === 1 && pultDocs[0].bonAt > 0 && pultDocs[0].seq === 1, "bon: pult order printed automatically (" + pultN + ") " + JSON.stringify(pultDocs.map(o => ({bonAt: o.bonAt, bonErr: o.bonErr, seq: o.seq}))));
+    await put("weborders/wb1", {no: "318", at: Date.now(), name: "Online Olga", phone: "+36301112233", eat: "helyben", when: "asap", items: [{id: "hb", name: "Hamburger", opts: [], unit: 2000, qty: 1}], total: 2000, qtyTotal: 1, status: "new"});
+    await p.waitForFunction(() => (S.web || []).some(o => o.id === "wb1"), null, {timeout: 10000}).catch(() => {});
+    await p.evaluate(() => A.webAccept({id: "wb1", m: "10"}));
+    await p.waitForFunction(() => window.__prints.length >= 2, null, {timeout: 20000}).catch(() => {});
+    const w = await get("weborders/wb1"), n2 = await p.evaluate(() => window.__prints.length);
+    ok(n2 === 2 && w.status === "accepted" && w.bonAt > 0 && w.seq === 2, "bon: online order printed automatically after accept (" + n2 + ") " + JSON.stringify({status: w.status, bonAt: w.bonAt, bonErr: w.bonErr, seq: w.seq}));
+    await p.waitForTimeout(3000); ok(await p.evaluate(() => window.__prints.length) === 2, "bon: no duplicate prints"); }
   await p.screenshot({path: path.join(__dirname, "e2e.png")});
   ok(errs.length === 0, "no page errors " + errs.join(" | "));
   await b.close(); srv.close();
