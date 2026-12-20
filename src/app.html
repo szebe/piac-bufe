@@ -2926,7 +2926,9 @@ const A = {
   async webReady(d){ const o = S.web.find(x=>x.id===d.id); if(o) o.status = "ready"; render(); await write("weborders/"+d.id, r => r.update({status:"ready", readyAtTs:Date.now()})); },
   async webDone(d){ const o = S.web.find(x=>x.id===d.id); if(!o) return; o.status = "done"; render();
     await write("weborders/"+d.id, r => r.update({status:"done", doneAt:Date.now()})); await webCloseAdds(o.id, "done");
-    if(o.loyal){ const grp = [o, ...(S.web||[]).filter(a => a.parent === o.id && a.status === "done")], all = grp.flatMap(x => x.items||[]), tot = grp.reduce((x,y) => x + (y.total||0), 0), li = loyFromItems(all);
+    let loyal = !!o.loyal; /* régebben már pecsétet kapott (van kártyája) ugyanerről a számról → tag, akkor is jár, ha most nem jelölte */
+    if(!loyal && o.phone){ try{ const k = await loyKey(o.phone); const sn = k ? await db.doc("loyalty/" + k).get() : null; loyal = !!(sn && sn.exists); }catch(e){} }
+    if(loyal){ const grp = [o, ...(S.web||[]).filter(a => a.parent === o.id && a.status === "done")], all = grp.flatMap(x => x.items||[]), tot = grp.reduce((x,y) => x + (y.total||0), 0), li = loyFromItems(all);
       const r = await loyStamp(o.phone, tot > 500 ? li.foods : [], li.cof, "online").catch(() => null);
       if(r && (r.food || r.cof)) toast(`#${o.no}: ${[r.food?"ételpecsét":"", r.cof?"kávépecsét":""].filter(Boolean).join(" + ")} jóváírva.`); }
     await phonesWrite(p => { const k = phoneKey(o.phone), c = p.trusted[k] || {n:0}; p.trusted[k] = {n:(c.n||0)+1, name:o.name, last:Date.now()}; return p; }).catch(()=>{}); },

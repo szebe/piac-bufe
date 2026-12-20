@@ -36,6 +36,10 @@ service cloud.firestore {
       allow update: if resource.data.status == "new"
         && request.resource.data.status == "cancelled"
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "cancelledAt"]);
+      // a vásárló a leadás után is csatlakozhat a pecsétgyűjtéshez: a még nyitott rendelésén a loyal jelzőt true-ra állíthatja (mást nem)
+      allow update: if resource.data.status in ["new", "accepted", "ready"]
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["loyal"])
+        && request.resource.data.loyal == true;
     }
     function validOrder(d) {
       return d.keys().hasOnly(["no", "at", "name", "phone", "eat", "when", "items", "total", "qtyTotal", "status", "parent", "loyal"])
