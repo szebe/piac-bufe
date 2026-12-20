@@ -65,6 +65,13 @@ async function signUp(email, password){ const r = await fetch(`${AUTH}/identityt
   ok((await mkOrder("w_add2", Object.assign({}, order, {parent: "w_ok", phone: "+36309999999"}))).status === 403, "rules: add-on with other phone denied");
   ok((await mkOrder("w_add3", Object.assign({}, order, {parent: "w_add"}))).status === 403, "rules: add-on to an add-on denied");
   ok((await mkOrder("w_add4", Object.assign({}, order, {parent: "nincs"}))).status === 403, "rules: add-on to missing order denied");
+  // pecsétgyűjtés leadás után: a vásárló a nyitott rendelésén csak a loyal jelzőt állíthatja true-ra
+  await put("weborders/w_l1", Object.assign({}, order, {status: "accepted", loyal: false}));
+  ok((await patchAnon("w_l1", {loyal: true}, ["loyal"])).status === 200, "rules: customer can set loyal=true on open order");
+  ok((await patchAnon("w_l1", {loyal: false}, ["loyal"])).status === 403, "rules: customer cannot set loyal=false");
+  ok((await patchAnon("w_l1", {loyal: true, total: 1}, ["loyal", "total"])).status === 403, "rules: customer cannot change other fields with loyal");
+  await put("weborders/w_l2", Object.assign({}, order, {status: "done", loyal: false}));
+  ok((await patchAnon("w_l2", {loyal: true}, ["loyal"])).status === 403, "rules: loyal cannot be set on a closed order");
   await put("weborders/w_ok", Object.assign({}, order, {status: "done"})); // web order closed for UI tests (no alarm)
   await put("weborders/w_add", Object.assign({}, order, {parent: "w_ok", status: "done"}));
   ok((await mkOrder("w_add5", Object.assign({}, order, {parent: "w_ok"}))).status === 403, "rules: add-on to finished order denied");
