@@ -692,7 +692,12 @@ async function bonClaim(id){ const path = "weborders/" + id, stamp = {bonAt: Dat
   const sn = await db.doc(path).get(), d = sn.exists ? sn.data() : null; if(!ok(d)) return null; await db.doc(path).update(stamp); return Object.assign({id}, d); }
 async function bonPrint(id, re){ let o = null;
   try{
-    o = re ? (S.web || []).find(x => x.id === id) : await bonClaim(id); if(!o) return;
+    if(re) o = (S.web || []).find(x => x.id === id);
+    else /* a saját, még szerverre úton lévő mentést a tranzakció nem látja – pár mp-ig újrapróbáljuk */
+      for(let i = 0; i < 8 && !o; i++){ if(i) await new Promise(r => setTimeout(r, 1500));
+        o = await bonClaim(id); if(o) break;
+        const l = (S.web || []).find(x => x.id === id); if(!l || l.status !== "accepted" || l.bonAt) break; }
+    if(!o) return;
     await prnSend(bonBytes(o, {re}));
     if(re){ await db.doc("weborders/" + id).update({bonAt: Date.now(), bonBy: staffName(S.me) || "tablet", bonErr: ""}).catch(()=>{}); toast(`#${o.no} bon újranyomtatva.`); }
   }catch(e){ const msg = String((e && (e.message || e.errorMessage)) || e).slice(0, 160);

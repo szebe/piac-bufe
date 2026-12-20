@@ -102,6 +102,8 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
 - **Pultos rendelés + konyhai bon (`konyhai-bon` ág):**
   - Nyomtató: **Equip 351004**, Wi-Fi, ESC/POS, 80 mm. Az app a tabletről nyers TCP-n küldi (alapból 9100-as port), ehhez kell a natív `BonPrinter` bővítmény → csak androidos appból nyomtat, böngészőből nem.
   - Beállítás: Több → Konyhai bonnyomtató. IP/port/ékezet közös (`config/main.printer`, csak admin); „Ez az eszköz nyomtat bont” eszközönként (`localStorage pb.prnOn`).
+  - Automatikus bon lefoglalása (`bonClaim`, tranzakció): a saját, még szerverre úton lévő mentést a tranzakció nem látja → `bonPrint` 8×1,5 mp-ig újrapróbálja; abbahagyja, ha helyben már van `bonAt` (másik eszköz vitte) vagy nem „accepted”. (2026-12-20, teszt: t92)
+  - Éles beállítás (2026-12-20): Equip 351004, büfé Wi-Fi „@router”, fix IP a nyomtatón (STA IP static) **192.168.0.250**, port 9100, CP852 ékezetek jók.
   - Ékezetek: CP852, `ESC t 18` (állítható). Ha hibás, „Ékezet nélkül” mód.
   - Pultos rendelés: Rendelés → Online rendelések → „＋ Pultos rendelés”. A `weborders`-be kerül `src:"pult"`, `status:"accepted"`, telefonszám nélkül, és a táblán a Készül oszlopban jelenik meg.
   - Bon mindig kimegy elfogadott rendelésnél (pult, online, pótrendelés). A nyomtató-tablet „lefoglalja” (`bonAt`/`bonBy`, tranzakció), így két tabletről sem jön ki duplán. Hibánál `bonErr`, a kártyán „Bon nem jött ki” jelzés és „Bon nyomtatása” gomb.
