@@ -131,7 +131,14 @@ h3 small{font-weight:500;color:var(--muted);font-size:13px}
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
-const PHONE = "+36705550997", PHONE_TXT = "+36 70 555 0997", OPEN_FROM = 6*60, OPEN_TO = 11*60, LAST_ORDER = 10*60+45, MAX_QTY = 10;
+const PHONE = "+36705550997", PHONE_TXT = "+36 70 555 0997", MAX_QTY = 10;
+/* rendelési idő naponként: public/menu.hours[0..6] = {on, from, last, to} (0 = vasárnap) – a büfé appban állítható */
+const DEF_H = {on: true, from: "06:00", last: "10:50", to: "11:00"};
+const toMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); return m ? (+m[1])*60 + (+m[2]) : 0; };
+const hTxt = t => String(t || "").replace(/^0(\d)/, "$1");
+function dayH(d){ return Object.assign({}, DEF_H, ((S.pub || {}).hours || {})[d.getDay()] || {}); }
+function openDay(d){ return dayH(d).on !== false && !((S.pub || {}).closed || []).includes(ymd(d)); }
+function todayTxt(){ const d = new Date(), h = dayH(d); return openDay(d) ? `nyitva ma ${hTxt(h.from)}–${hTxt(h.to)}` : "ma zárva"; }
 /*@menu*/
 const SZ = [{k:"psajt",n:"Plusz sajt",p:200},{k:"lhagyma",n:"Lila hagyma",p:100}];
 const MENU = [
@@ -238,11 +245,12 @@ function saveCart(){ ls.set("pb.cart", JSON.stringify(S.cart)); }
 function openState(){ const d = new Date(), m = d.getHours()*60 + d.getMinutes(), td = ymd(d);
   if(S.pub.test || !S.pub.live) return {ok:true, test:true};
   if(S.pub.paused) return {ok:false, msg:"Az online rendelés most szünetel. Telefonon rendelhetsz: " + PHONE_TXT};
-  const closedToday = (S.pub.closed||[]).includes(td);
-  if(closedToday || m >= LAST_ORDER){ let n = new Date(d); for(let i=0;i<14;i++){ n.setDate(n.getDate()+1); if(!(S.pub.closed||[]).includes(ymd(n))) break; }
+  const h = dayH(d);
+  if(!openDay(d) || m >= toMin(h.last)){ let n = new Date(d), found = false; for(let i=0;i<14;i++){ n.setDate(n.getDate()+1); if(openDay(n)){ found = true; break; } }
+    if(!found) return {ok:false, msg:"Most zárva vagyunk. Telefonon érdeklődhetsz: " + PHONE_TXT};
     const day = (n.getDate() - d.getDate() === 1 || (n.getMonth()!==d.getMonth() && n.getDate()===1)) ? "holnap" : ["vasárnap","hétfőn","kedden","szerdán","csütörtökön","pénteken","szombaton"][n.getDay()];
-    return {ok:false, msg:`Most zárva vagyunk – ${day} 6:00-tól rendelhetsz.`}; }
-  if(m < OPEN_FROM - 60) return {ok:false, msg:"Rendelni reggel 5:00-tól lehet, 6:00-tól adjuk ki."};
+    return {ok:false, msg:`Most zárva vagyunk – ${day} ${hTxt(dayH(n).from)}-tól rendelhetsz.`}; }
+  if(m < toMin(h.from)) return {ok:false, msg:`Ma ${hTxt(h.from)}-tól lehet rendelni (${hTxt(h.last)}-ig).`};
   return {ok:true}; }
 
 /* ---------- render ---------- */
@@ -262,9 +270,9 @@ window.addEventListener("popstate", () => { if(S.screen !== "menu"){ S.screen = 
 function menuView(){
   const os = openState(), cats = [...new Set(MENU.map(i=>i.cat))], last = lsJ("pb.last", null), active = S.order && !["done","rejected","noshow","cancelled"].includes(S.order.status);
   return `<header class="top"><div class="row1"><div class="brand">Piac Büfé</div><span style="display:flex;gap:8px;align-items:center"><button class="theme" data-act="theme" aria-label="Megjelenés: ${THEME_TXT[themePref()]} (koppints a váltáshoz)" title="Megjelenés váltása">${THEME_ICO[themePref()]}<span>${THEME_TXT[themePref()]}</span></button><span class="badge">Előrendelés</span></span></div>
-    <div class="sub">Cegléd, Piac · nyitva 6:00–11:00 · fizetés a pultnál</div></header>
+    <div class="sub">Cegléd, Piac · ${todayTxt()} · fizetés a pultnál</div></header>
   <main class="body">
-    ${!S.pub.live ? `<div class="note w" role="alert" style="background:var(--test);color:var(--testInk);flex-direction:column;gap:4px"><b style="font-size:16px">TESZTÜZEM – a rendelések még nem élesek</b><span>Amíg ezt a feliratot látod, ne itt rendelj, hanem telefonon, nyitvatartási időben (6:00–11:00): <a href="tel:${PHONE}" style="color:inherit;font-weight:700">${PHONE_TXT}</a></span></div>` : ""}
+    ${!S.pub.live ? `<div class="note w" role="alert" style="background:var(--test);color:var(--testInk);flex-direction:column;gap:4px"><b style="font-size:16px">TESZTÜZEM – a rendelések még nem élesek</b><span>Amíg ezt a feliratot látod, ne itt rendelj, hanem telefonon, nyitvatartási időben (${todayTxt()}): <a href="tel:${PHONE}" style="color:inherit;font-weight:700">${PHONE_TXT}</a></span></div>` : ""}
     ${S.addFor && S.order ? `<div class="note w" role="status" style="align-items:center">${svg('<path d="M12 5v14M5 12h14"/>',22,"currentColor",2.2)}<span style="flex:1"><b>Bővíted a #${esc(S.order.no)} rendelést.</b><br>Válaszd ki, mit kérsz még – a végén csak az új tételeket küldjük el.</span><button class="btn2" style="width:auto;min-height:40px;padding:0 12px;font-size:14px" data-act="addCancel">Mégse</button></div>` : ""}
     ${active && !S.addFor ? `<button class="note g" style="border:0;text-align:left;width:100%;cursor:pointer" data-act="showStatus">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',22,"currentColor",1.9)}<span><b>Folyamatban lévő rendelésed: #${esc(S.order.no)}</b><br>Koppints az állapotához.</span></button>` : ""}
     ${!os.ok ? `<div class="note w" role="status">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',22,"currentColor",1.9)}<span>${esc(os.msg)} Az étlapot addig is böngészheted.</span></div>` : ""}
@@ -318,7 +326,7 @@ function cartView(){
     ${add ? `<div class="note g">${svg('<path d="M12 5v14M5 12h14"/>',22,"currentColor",2.2)}<span>Ezeket a tételeket a <b>#${esc(S.order.no)}</b> rendelésedhez adjuk (${S.order.eat==="helyben"?"helyben fogyasztás":"elvitel"}, ${esc(S.order.name)}). A büfé jóváhagyja, és ha kell, megírja az új időt.</span></div>` : `
     <section id="sec-eat" class="col ${e.eat?"need shake":""}"><h3>Hogyan kéred? <span class="req">kötelező</span></h3><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[["elvitel","Elvitelre","becsomagoljuk"],["helyben","Helyben fogyasztom","a büfénél eszem meg"]].map(([k,n,sub])=>`<button class="pill ${S.eat===k?"on":""}" style="min-height:64px" aria-pressed="${S.eat===k}" data-act="eat" data-k="${k}"><b style="font-size:16px">${n}</b><span>${sub}</span></button>`).join("")}</div>${e.eat?`<div class="hint">⚠ Válaszd ki, hogy elviszed vagy helyben fogyasztod.</div>`:""}</section>
     <section class="col"><h3>Mikorra kéred?</h3><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${whens.map(([k,n,sub])=>`<button class="pill ${S.when===k?"on":""}" style="min-height:64px" aria-pressed="${S.when===k}" data-act="when" data-k="${k}"><b>${n}</b><span>${sub}</span></button>`).join("")}</div>
-      ${S.when==="time" ? `<label class="field" style="flex-direction:row;align-items:center;gap:10px;font-size:14px">Átvétel ideje <input id="time" type="time" data-f="time" value="${esc(S.time)}" min="06:00" max="11:00" style="width:auto"></label>${e.time?`<div class="err">${esc(e.time)}</div>`:""}` : ""}</section>
+      ${S.when==="time" ? `<label class="field" style="flex-direction:row;align-items:center;gap:10px;font-size:14px">Átvétel ideje <input id="time" type="time" data-f="time" value="${esc(S.time)}" min="${esc(dayH(new Date()).from)}" max="${esc(dayH(new Date()).to)}" style="width:auto"></label>${e.time?`<div class="err">${esc(e.time)}</div>`:""}` : ""}</section>
     <section class="col"><h3>Kinek készítjük?</h3>
       <label class="field ${e.name?"need":""}" id="sec-name">Név<input id="name" data-f="name" value="${esc(S.name)}" maxlength="40" autocomplete="name" placeholder="pl. Kovács Anna"></label>${e.name?`<div class="err">${esc(e.name)}</div>`:""}
       <label class="field ${e.phone?"need":""}" id="sec-phone">Mobilszám<input id="phone" data-f="phone" value="${esc(S.phone)}" type="tel" autocomplete="tel" placeholder="+36 30 123 4567" ${e.phone?'aria-invalid="true" style="border:2px solid #B53A10"':""}></label>${e.phone?`<div class="err">${esc(e.phone)}</div>`:""}
@@ -485,7 +493,7 @@ const A = {
     let when = "asap";
     if(S.when === "15" || S.when === "30") when = hm(new Date(Date.now() + (+S.when)*60000));
     if(S.when === "time"){ const m = /^(\d{1,2}):(\d{2})$/.exec(S.time||""); const mm = m ? (+m[1])*60 + (+m[2]) : -1, now = new Date(), nm = now.getHours()*60 + now.getMinutes();
-      if(mm < 0) err.time = "Válassz átvételi időt."; else if(S.pub.live && !S.pub.test && (mm < Math.max(OPEN_FROM, nm + 10) || mm > OPEN_TO)) err.time = "Ma " + hm(new Date(Math.max(now.getTime()+10*60000, new Date().setHours(6,0,0,0)))) + " és 11:00 között válassz időt."; else when = `${+m[1]}:${m[2]}`; }
+      if(mm < 0) err.time = "Válassz átvételi időt."; else if(S.pub.live && !S.pub.test && (mm < Math.max(toMin(dayH(now).from), nm + 10) || mm > toMin(dayH(now).to))) err.time = "Ma " + hm(new Date(Math.max(now.getTime()+10*60000, new Date(now).setHours(0, toMin(dayH(now).from), 0, 0)))) + " és " + hTxt(dayH(now).to) + " között válassz időt."; else when = `${+m[1]}:${m[2]}`; }
     if(cartQty() > MAX_QTY) err.send = `Online legfeljebb ${MAX_QTY} tétel rendelhető.`;
     S.err = err; if(Object.keys(err).length){ S.keepScroll = true; render(); focusErr(err.eat ? "sec-eat" : err.time ? "time" : err.name ? "sec-name" : err.phone ? "sec-phone" : null); return; }
     if(($("hp")||{}).value) return;

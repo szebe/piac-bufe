@@ -1403,11 +1403,27 @@ function webView(){ const ro = isReadonly(), W = S.web||[], pub = S.pub||{}, so 
       <span class="grow"></span>${ro ? "" : tmrInline()}${isAdmin() ? '<span class="badge">admin</span>' : ro ? '<span class="badge">olvasó</span>' : ""}${me ? `<button class="who" data-act="switchMe" aria-label="Felhasználó váltása">${esc(me.name)} ▾</button>` : ""}</div>
     ${ro || !S.webCtl ? "" : `<section class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="wbtop"><b class="grow">Online rendelés: ${pub.paused ? '<span style="color:var(--danger)">szünetel</span>' : '<span style="color:var(--accent)">fogadjuk</span>'}</b><button class="btn sm ${pub.paused?"pri":"ghost"}" data-act="webPause">${pub.paused ? "Újraindítom" : "Szüneteltetem"}</button><button class="btn sm ${pub.test?"warn":"ghost"}" data-act="webTest" aria-pressed="${!!pub.test}">Tesztüzem: ${pub.test ? "BE" : "ki"}</button><button class="btn sm ${pub.live?"pri":"warn"}" data-act="webLive" aria-pressed="${!!pub.live}">${pub.live ? "Élesben fut ✓" : "Még teszt – élesítés"}</button><a class="btn sm ghost" href="https://piacbufe83.hu/" target="_blank" rel="noopener">Rendelőoldal ↗</a></div>
+      ${webHoursView(pub)}
       <div class="wbtop"><span class="small muted" style="font-weight:700">Elérhető most (koppints, ha elfogyott):</span>${WEB_ITEMS.map(([k,n]) => `<button class="wbchip ${so[k]?"off":""}" aria-pressed="${!!so[k]}" data-act="webSold" data-k="${k}">${so[k]?"Elfogyott: ":""}${esc(n)}</button>`).join("")}</div></section>`}
     <div class="wbgrid">${col("Új rendelések","new","#E8890C")}${col("Készül","accepted","var(--accent)")}${col("Kész – átvételre vár","ready","var(--fg)")}</div>
     ${closed.length ? `<section class="card"><b>Ma lezárt: ${closed.length}</b><div class="small muted">${closed.map(o => `#${esc(o.no)} ${esc(o.name)} – ${o.status==="done"?"átadva":o.status==="noshow"?"nem jött el":o.status==="cancelled"?"a vásárló törölte":"elutasítva"}`).join(" · ")}</div></section>` : ""}
   </div>`; }
 async function webCloseAdds(pid, st){ for(const a of (S.web||[]).filter(x => x.parent === pid && x.status !== "rejected" && x.status !== "cancelled" && x.status !== st)){ a.status = st === "done" && a.status === "new" ? "rejected" : st; await write("weborders/"+a.id, r => r.update({status: a.status})).catch(()=>{}); } }
+/* online rendelési idő naponként (public/menu.hours, 0 = vasárnap); a rendelőoldal ebből dolgozik */
+const WH_DEF = {on: true, from: "06:00", last: "10:50", to: "11:00"}, WH_DAYS = [1, 2, 3, 4, 5, 6, 0], WH_NAMES = ["Vasárnap", "Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat"];
+const whDay = (pub, d) => Object.assign({}, WH_DEF, ((pub || {}).hours || {})[d] || {});
+const whT = t => String(t || "").replace(/^0(\d)/, "$1");
+function webHoursView(pub){ const can = isAdmin() || isOwnerish(), td = new Date().getDay();
+  const sum = WH_DAYS.map(d => { const h = whDay(pub, d); return `<span style="${d === td ? "font-weight:800" : ""}">${WH_NAMES[d].slice(0, 3)} ${h.on === false ? "zárva" : `${whT(h.from)}–${whT(h.last)}`}</span>`; }).join(" · ");
+  if(!S.f.whEdit) return `<div class="wbtop"><span class="small muted grow"><b>Rendelési idő:</b> ${sum}</span>${can ? `<button class="btn sm ghost" data-act="whHoursEdit">Módosítás</button>` : ""}</div>`;
+  return `<div style="display:flex;flex-direction:column;gap:6px"><b>Online rendelési idő</b>
+    <div class="small muted">Rendelés: ettől – eddig lehet leadni. Átvétel legkésőbb: a vevő eddig választhat időpontot. Ünnepnapok és egyedi zárva tartás: Beállítások.</div>
+    ${WH_DAYS.map(d => { const h = whDay(pub, d), D = S.f.whD || {}, g = k => esc(D[k + d] ?? h[k]); const on = D["on" + d] ?? (h.on !== false); return `<div class="whrow" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <label style="display:flex;gap:8px;align-items:center;width:130px;flex:none"><input type="checkbox" style="flex:none;width:22px;height:22px;margin:0" id="wh_on_${d}" data-f="f.whD.on${d}" ${on ? "checked" : ""}> ${WH_NAMES[d]}</label>
+      <input type="time" id="wh_from_${d}" data-f="f.whD.from${d}" value="${g("from")}" aria-label="${WH_NAMES[d]} rendelés ettől" style="width:auto"> –
+      <input type="time" id="wh_last_${d}" data-f="f.whD.last${d}" value="${g("last")}" aria-label="${WH_NAMES[d]} rendelés eddig" style="width:auto">
+      <span class="small muted">átvétel</span><input type="time" id="wh_to_${d}" data-f="f.whD.to${d}" value="${g("to")}" aria-label="${WH_NAMES[d]} átvétel legkésőbb" style="width:auto"></div>`; }).join("")}
+    <div style="display:flex;gap:8px"><button class="btn pri" data-act="whHoursSave">Mentés</button><button class="btn ghost" data-act="whHoursEdit">Mégse</button></div></div>`; }
 async function pubWrite(patch){ S.pub = Object.assign({}, S.pub, patch); render();
   await write("public/menu", async r => { const sn = await r.get(); await r.set(Object.assign({}, sn.exists ? sn.data() : {}, patch)); }); }
 let pubSyncedFor = "";
@@ -2940,6 +2956,12 @@ const A = {
     await write("weborders/"+d.id, r => r.update({status:"noshow"})); await webCloseAdds(d.id, "noshow"); let cnt = 0;
     await phonesWrite(p => { const k = phoneKey(o.phone); cnt = (p.noshow[k]||0) + 1; p.noshow[k] = cnt; delete p.trusted[k]; return p; }).catch(()=>{});
     if(cnt >= 2){ await webBlockPhone(o.phone).catch(()=>{}); toast("Másodszor nem jött el – a szám tiltólistára került."); } else toast("Rögzítve. Legközelebb újra ellenőrizni kell."); },
+  whHoursEdit(){ S.f.whEdit = !S.f.whEdit; S.f.whD = {}; render(); },
+  async whHoursSave(){ const hours = {}, v = id => (document.getElementById(id) || {}).value || "";
+    for(const d of WH_DAYS){ const on = !!(document.getElementById("wh_on_" + d) || {}).checked, from = v("wh_from_" + d), last = v("wh_last_" + d), to = v("wh_to_" + d);
+      if(on && !(from && last && to && from < last && last <= to)) return toast(`${WH_NAMES[d]}: a kezdés legyen korábban, mint a rendelés vége, az átvétel vége pedig ne legyen korábban.`, 5000);
+      hours[d] = {on, from: from || WH_DEF.from, last: last || WH_DEF.last, to: to || WH_DEF.to}; }
+    S.f.whEdit = false; S.f.whD = {}; await pubWrite({hours}); toast("Rendelési idő mentve – a rendelőoldalon azonnal érvényes."); },
   async webSold(d){ const so = Object.assign({}, (S.pub||{}).soldOut||{}); so[d.k] = !so[d.k]; if(!so[d.k]) delete so[d.k]; await pubWrite({soldOut: so}); },
   async webLive(d){ if(!(S.pub||{}).live && S.f.webLiveAsk !== 1){ S.f.webLiveAsk = 1; render(); return toast("Biztosan élesíted? Koppints még egyszer: eltűnik a TESZTÜZEM felirat a rendelőoldalról.", 5000); }
     S.f.webLiveAsk = 0; await pubWrite({live: !(S.pub||{}).live}); toast((S.pub||{}).live ? "A rendelőoldal élesben fut." : "A rendelőoldalon újra látszik a TESZTÜZEM felirat."); },
