@@ -316,7 +316,7 @@ function go(screen){
 window.addEventListener("popstate", () => { if(S.screen !== "menu"){ S.screen = "menu"; S.err = {}; render(); window.scrollTo(0,0); } });
 
 const IMG = {mh: "img/mh.jpg", mg: "img/mg.jpg", ms: "img/ms.jpg", hb: "img/hb.jpg"}; /* termékfotók – a többinél ikon, amíg nincs fotó */
-const IMG_BIG = new Set(["mh", "mg", "ms"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
+const IMG_BIG = new Set(["mh", "mg", "ms", "hb"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
 const BURGER_ICO = svg('<path d="M4 7h16M4 12h16M4 17h16"/>', 30, "currentColor", 2.4);
 const CART_ICO = svg('<path d="M3 4h2.5l2.2 11h10.6l2-8H7"/><circle cx="9.5" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/>', 34, "currentColor", 2.1);
 const ARROW = svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 30, "currentColor", 2.4);
