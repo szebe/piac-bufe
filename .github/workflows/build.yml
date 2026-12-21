@@ -90,6 +90,7 @@ jobs:
           cp www/rendeles.html site/index.html
           cp www/rendeles.html site/rendeles.html
           cp www/firebase-app-compat.js www/firebase-firestore-compat.js www/firebase-config.js www/qrcode.js www/icon-192.png www/apple-touch-icon.png site/
+          cp www/logo.png site/ && cp -r www/img www/fonts site/   # rendelőoldal új arculat: logó, fotók, Oswald betű
           rm -f site/app/PiacBufe.apk
           sed 's#href="./"#href="../app/"#; s#href="icon-192.png"#href="../icon-192.png"#' download.html > site/letoltes/index.html
           cp site/letoltes/index.html site/app/letoltes.html
