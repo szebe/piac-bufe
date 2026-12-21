@@ -52,6 +52,9 @@ async function signUp(email, password){ const r = await fetch(`${AUTH}/identityt
   ok((await mkOrder("w_bad2", Object.assign({}, order, {phone: "+3611234567"}))).status === 403, "rules: web order with landline denied");
   ok((await mkOrder("w_bad3", Object.assign({}, order, {qtyTotal: 11}))).status === 403, "rules: web order over 10 items denied");
   ok((await mkOrder("w_bad4", Object.assign({}, order, {hack: 1}))).status === 403, "rules: web order with extra field denied");
+  ok((await mkOrder("w_ref1", Object.assign({}, order, {at: Date.now(), loyal: true, ref: "4827"}))).status === 200, "rules: web order with referrer card number allowed");
+  ok((await mkOrder("w_ref2", Object.assign({}, order, {at: Date.now(), loyal: true, ref: "+36701112222"}))).status === 200, "rules: web order with referrer phone allowed");
+  ok((await mkOrder("w_ref3", Object.assign({}, order, {at: Date.now(), loyal: true, ref: "hello world"}))).status === 403, "rules: web order with malformed referrer denied");
   ok((await fetch(docUrl("weborders"))).status === 403, "rules: anonymous cannot list web orders");
   const patchAnon = (id, fields, mask) => fetch(docUrl("weborders/" + id) + "?" + mask.map(m => "updateMask.fieldPaths=" + m).join("&"), {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({fields: toFs(fields).mapValue.fields})});
   await mkOrder("w_c1", order); await mkOrder("w_c2", order);
@@ -69,6 +72,8 @@ async function signUp(email, password){ const r = await fetch(`${AUTH}/identityt
   await put("weborders/w_l1", Object.assign({}, order, {status: "accepted", loyal: false}));
   ok((await patchAnon("w_l1", {loyal: true}, ["loyal"])).status === 200, "rules: customer can set loyal=true on open order");
   ok((await patchAnon("w_l1", {loyal: false}, ["loyal"])).status === 403, "rules: customer cannot set loyal=false");
+  ok((await patchAnon("w_l1", {loyal: true, ref: "4827"}, ["loyal", "ref"])).status === 200, "rules: customer can add referrer when joining after order");
+  ok((await patchAnon("w_l1", {loyal: true, ref: "x"}, ["loyal", "ref"])).status === 403, "rules: malformed referrer denied on update");
   ok((await patchAnon("w_l1", {loyal: true, total: 1}, ["loyal", "total"])).status === 403, "rules: customer cannot change other fields with loyal");
   await put("weborders/w_l2", Object.assign({}, order, {status: "done", loyal: false}));
   ok((await patchAnon("w_l2", {loyal: true}, ["loyal"])).status === 403, "rules: loyal cannot be set on a closed order");

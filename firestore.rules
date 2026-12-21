@@ -36,13 +36,14 @@ service cloud.firestore {
       allow update: if resource.data.status == "new"
         && request.resource.data.status == "cancelled"
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "cancelledAt"]);
-      // a vásárló a leadás után is csatlakozhat a pecsétgyűjtéshez: a még nyitott rendelésén a loyal jelzőt true-ra állíthatja (mást nem)
+      // a vásárló a leadás után is csatlakozhat a pecsétgyűjtéshez: a még nyitott rendelésén a loyal jelzőt true-ra állíthatja, és megadhatja az ajánlóját (mást nem)
       allow update: if resource.data.status in ["new", "accepted", "ready"]
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["loyal"])
-        && request.resource.data.loyal == true;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["loyal", "ref"])
+        && request.resource.data.loyal == true
+        && (!("ref" in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.matches("^([0-9]{4}|\\+36(20|30|31|50|70)[0-9]{7})$")));
     }
     function validOrder(d) {
-      return d.keys().hasOnly(["no", "at", "name", "phone", "eat", "when", "items", "total", "qtyTotal", "status", "parent", "loyal"])
+      return d.keys().hasOnly(["no", "at", "name", "phone", "eat", "when", "items", "total", "qtyTotal", "status", "parent", "loyal", "ref"])
         && d.keys().hasAll(["no", "at", "name", "phone", "eat", "when", "items", "total", "qtyTotal", "status"])
         && d.status == "new"
         && d.no is string && d.no.size() <= 4
@@ -55,6 +56,7 @@ service cloud.firestore {
         && d.qtyTotal is int && d.qtyTotal >= 1 && d.qtyTotal <= 10
         && d.total is int && d.total > 0 && d.total <= 30000
         && (!("loyal" in d) || d.loyal is bool)
+        && (!("ref" in d) || (d.ref is string && d.ref.matches("^([0-9]{4}|\\+36(20|30|31|50|70)[0-9]{7})$")))
         && (!("parent" in d) || validParent(d));
     }
     // pótrendelés: csak még nyitott (új vagy elfogadott) saját rendeléshez, ugyanarról a számról
