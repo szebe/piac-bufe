@@ -316,6 +316,7 @@ function go(screen){
 window.addEventListener("popstate", () => { if(S.screen !== "menu"){ S.screen = "menu"; S.err = {}; render(); window.scrollTo(0,0); } });
 
 const IMG = {mh: "img/mh.jpg", mg: "img/mg.jpg", ms: "img/ms.jpg", hb: "img/hb.jpg"}; /* termékfotók – a többinél ikon, amíg nincs fotó */
+const IMG_BIG = new Set(["mh", "ms"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
 const BURGER_ICO = svg('<path d="M4 7h16M4 12h16M4 17h16"/>', 30, "currentColor", 2.4);
 const CART_ICO = svg('<path d="M3 4h2.5l2.2 11h10.6l2-8H7"/><circle cx="9.5" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/>', 34, "currentColor", 2.1);
 const ARROW = svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 30, "currentColor", 2.4);
@@ -369,6 +370,7 @@ function itemView(){
   const barVars = it.vars && it.vars.length <= 2 && it.vars.every(v => v.n.length <= 7), hotSide = it.hot && it.extras && it.extras.length, xChips = it.extras && it.extras.length > 1;
   const hotBtn = `<button class="hot2 ${s.hot?"on":""}" data-act="hot" aria-label="Csípősség: ${HOT_SHORT[s.hot]} – koppints: csípősebb"><span class="hotlab">${HOT_SHORT[s.hot]}</span><span style="display:flex;gap:2px">${[1,2,3].map(i=>chili(i<=s.hot)).join("")}</span></button>`;
   return `<div class="bar"><button class="back" data-act="menu" aria-label="Vissza az étlaphoz">${BACK}</button><h1>${esc(it.name)}</h1>${barVars ? `<div class="barvars" role="group" aria-label="${esc(it.varTitle || "Fajta")}">${it.vars.map(v=>`<button class="pill ${s.v===v.k?"on":""}" aria-pressed="${s.v===v.k}" data-act="var" data-k="${v.k}"><b>${s.v===v.k?CHECK("currentColor"):""}${esc(v.n)}</b><span>${ft(v.p)}</span></button>`).join("")}</div>` : ""}</div>
+  ${IMG_BIG.has(it.id) ? `<img src="${IMG[it.id]}" alt="${esc(it.name)}" style="display:block;width:100%;aspect-ratio:800/400;object-fit:cover">` : ""}
   <main class="body">
     ${it.vars && !barVars ? `<section class="col"><h3>${esc(it.varTitle)} <small>· válassz egyet</small></h3><div class="grid" style="grid-template-columns:repeat(${it.grid||3},minmax(0,1fr))">${it.vars.map(v=>`<button class="pill ${s.v===v.k?"on":""}" aria-pressed="${s.v===v.k}" data-act="var" data-k="${v.k}"><b>${s.v===v.k?CHECK("currentColor"):""}${esc(v.n)}</b><span>${ft(v.p)}</span></button>`).join("")}</div>${it.note?`<div style="font-size:13px;color:var(--muted)">${esc(it.note)}</div>`:""}</section>` : ""}
     ${it.flav ? `<section class="col"><h3>${esc(it.flavTitle || "Fajta")} <small>· válassz egyet</small></h3><div class="grid" style="grid-template-columns:repeat(${it.flav.length > 3 ? 2 : it.flav.length},minmax(0,1fr))">${it.flav.map(f=>`<button class="pill ${s.f===f.k?"on":""}" aria-pressed="${s.f===f.k}" data-act="flav" data-k="${f.k}"><b>${s.f===f.k?CHECK("currentColor"):""}${esc(f.n)}</b></button>`).join("")}</div></section>` : ""}
