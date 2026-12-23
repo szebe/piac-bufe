@@ -666,8 +666,11 @@ function bonBytes(o, opt){ opt = opt || {};
     if(opt.re) k.bold(1).line("*** ÚJRANYOMTATÁS ***").bold(0);
     k.sep();
     (o.items || []).forEach((r, i) => { if(i) k.line("");
-      k.big(2).bold(1).line(`${r.qty}x ${r.name}`, 24, "   ").big(0).bold(0);
-      (r.opts || []).forEach(x => { const hot = WEB_HOT.includes(x); if(hot) k.bold(1); k.line(`${hot ? "  !! " : "   - "}${x}`, BON_W, "     "); if(hot) k.bold(0); }); });
+      /* kiszerelés (pl. tea 3 dl, hamburger fajta) a név mögé zárójelben, nem külön sorba */
+      const it = (typeof MENU !== "undefined" ? MENU : []).find(m => m.id === r.id), o0 = (r.opts || [])[0] || "";
+      const vIn = it && it.vars && it.nameVar === undefined && !it.flav && it.vars.some(v => v.n.toLowerCase() === String(o0).toLowerCase());
+      k.big(2).bold(1).line(`${r.qty}x ${r.name}${vIn ? ` (${o0})` : ""}`, 24, "   ").big(0).bold(0);
+      (r.opts || []).slice(vIn ? 1 : 0).forEach(x => { const hot = WEB_HOT.includes(x); if(hot) k.bold(1); k.line(`${hot ? "  !! " : "   - "}${x}`, BON_W, "     "); if(hot) k.bold(0); }); });
     k.sep().line(`Összesen: ${o.qtyTotal || (o.items || []).reduce((a, r) => a + (r.qty || 0), 0)} tétel`);
     { const sum = +o.total || (o.items || []).reduce((a, r) => a + (+r.unit || 0) * (+r.qty || 0), 0); /* fizetendő összeg nagy betűvel */
       if(sum > 0) k.big(2).bold(1).line(`${o.parent ? "Pótrendelés: " : "Fizetendő: "}${String(Math.round(sum)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} Ft`, 24).big(0).bold(0); }
