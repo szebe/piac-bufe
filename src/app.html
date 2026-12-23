@@ -668,7 +668,10 @@ function bonBytes(o, opt){ opt = opt || {};
     (o.items || []).forEach((r, i) => { if(i) k.line("");
       k.big(2).bold(1).line(`${r.qty}x ${r.name}`, 24, "   ").big(0).bold(0);
       (r.opts || []).forEach(x => { const hot = WEB_HOT.includes(x); if(hot) k.bold(1); k.line(`${hot ? "  !! " : "   - "}${x}`, BON_W, "     "); if(hot) k.bold(0); }); });
-    k.sep().line(`Összesen: ${o.qtyTotal || (o.items || []).reduce((a, r) => a + (r.qty || 0), 0)} tétel`).line(`Nyomtatva ${bonHm(Date.now())} · ${staffName(S.me) || ""}`);
+    k.sep().line(`Összesen: ${o.qtyTotal || (o.items || []).reduce((a, r) => a + (r.qty || 0), 0)} tétel`);
+    { const sum = +o.total || (o.items || []).reduce((a, r) => a + (+r.unit || 0) * (+r.qty || 0), 0); /* fizetendő összeg nagy betűvel */
+      if(sum > 0) k.big(2).bold(1).line(`${o.parent ? "Pótrendelés: " : "Fizetendő: "}${String(Math.round(sum)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} Ft`, 24).big(0).bold(0); }
+    k.line(`Nyomtatva ${bonHm(Date.now())} · ${staffName(S.me) || ""}`);
     if(o.seq) k.raw(27, 97, 2).raw(29, 33, 0x22).bold(1).line(String(o.seq), 16).bold(0).big(0).center(0); /* napi sorszám a jobb alsó sarokban */
   }); }
 function bonTestBytes(){ const c = prnCfg();
