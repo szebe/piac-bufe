@@ -3053,7 +3053,8 @@ const A = {
   forgetLogins(){ ls.del("bufe.trust"); S.unlockedId = S.me; render(); toast("A megjegyzett belépések törölve ezen a telefonon."); },
   dismiss(d){ S.notices.splice(+d.i,1); render(); },
   sound(){ unlockSound(); beep(); render(); toast(S.soundOn?"Hang bekapcsolva":"A hang ezen az eszközön nem érhető el"); },
-  async wake(){ try{ if(S.wake){ await S.wake.release(); S.wake=null; } else { S.wake = await navigator.wakeLock.request("screen"); S.wake.addEventListener("release", ()=>{ S.wake=null; render(); }); } }catch(e){ toast("A képernyő ébren tartása itt nem érhető el."); } render(); },
+  async wake(){ if(S.wake){ ls.set("pb.wakeOff", "1"); try{ const w = S.wake; S.wake = null; await w.release(); }catch(e){} render(); return; }
+    ls.del("pb.wakeOff"); if(!(await wakeOn())) toast("A képernyő ébren tartása itt nem érhető el."); render(); },
   orderEdit(d){ const o = S.orders.find(x=>x.id===d.id); if(!o) return; S.tab="order"; S.orderFormOpen = true;
     Object.assign(S.f, {oEditId:o.id, oName:o.name, oPhone:o.phone||"", oItems:o.items, oDate:o.date, oTime:o.time, oRem:o.remindMin, oNote:o.note||""}); window.scrollTo(0,0); render(); },
   newOrder(){ S.tab="order"; S.orderFormOpen = true; ["oEditId","oName","oPhone","oItems","oNote"].forEach(k=>delete S.f[k]); S.f.oDate = today(); render(); setTimeout(()=>{ const el=$("#oName"); el && el.focus(); },0); },
@@ -3758,6 +3759,11 @@ let lastDay = today();
 let lastHalf = new Date().getHours() >= 12;
 setInterval(()=>{ alarmTick(); const h = new Date().getHours() >= 12; if(today() !== lastDay || h !== lastHalf){ lastDay = today(); lastHalf = h; render(); } }, 15000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) alarmTick(); });
+/* képernyő ébren tartása: alapból BE (minden indításkor és visszatéréskor újrakéri); a gombbal kikapcsolva az eszköz megjegyzi (pb.wakeOff) */
+async function wakeOn(){ if(S.wake) return true; if(!("wakeLock" in navigator)) return false;
+  try{ S.wake = await navigator.wakeLock.request("screen"); S.wake.addEventListener("release", () => { S.wake = null; render(); }); render(); return true; }catch(e){ return false; } }
+const wakeAuto = () => { if(ls.get("pb.wakeOff") !== "1" && document.visibilityState === "visible") wakeOn(); };
+document.addEventListener("visibilitychange", wakeAuto); ["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, wakeAuto, {passive: true})); setTimeout(wakeAuto, 500);
 /* heti forgalom kártya: lapozás húzással (az ujjat követi, mint az Android rendszeroldalak), jobbra húzva régebbi hét */
 let wkSw = null, wkBusy = false;
 const wkEl = () => document.getElementById("wkSlide");
