@@ -523,6 +523,7 @@ const parseYmd = s => { const [y,m,d] = s.split("-").map(Number); return new Dat
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
 const today = () => ymd(new Date());
 const DAYS = ["vasárnap","hétfő","kedd","szerda","csütörtök","péntek","szombat"];
+const DAYS_RA = ["vasárnapra","hétfőre","keddre","szerdára","csütörtökre","péntekre","szombatra"];   // „-ra/-re” raggal
 const MONTHS = ["január","február","március","április","május","június","július","augusztus","szeptember","október","november","december"];
 const fmtDay = s => { const d = parseYmd(s); return `${MONTHS[d.getMonth()].slice(0,3)}. ${d.getDate()}., ${DAYS[d.getDay()]}`; };
 const ft = n => (Math.round(Number(n)||0)).toLocaleString("hu-HU") + " Ft";
@@ -1585,7 +1586,7 @@ function bakeFixCard(){
 function bakeRows(onlyMissing){
   const d = bakeDoc(today()), ed = S.f.bkHome, done = !!(d && d.remaining);
   let nx = addDays(new Date(), 1); for(let i=0; i<7 && isClosed(ymd(nx)); i++) nx = addDays(nx, 1);
-  const when = ymd(nx) === ymd(addDays(new Date(), 1)) ? "Holnapra" : DAYS[nx.getDay()].replace(/^./, x=>x.toUpperCase()) + "re";
+  const when = ymd(nx) === ymd(addDays(new Date(), 1)) ? "Holnapra" : DAYS_RA[nx.getDay()].replace(/^./, x=>x.toUpperCase());
   const arrOk = hasArrived(d), ordOk = !!(d && d.ordered), canArr = !done || isAdmin();
   const editor = (kind) => `<div class="bkhed"><div class="grid3">${BAKERY.map(([k,l])=>`<label class="field"><span>${l}</span><select id="bh_${k}" data-f="bh.${k}">${countOptions(num(S.bh[k] ?? 0), 300)}</select></label>`).join("")}</div>
     <div class="row"><button class="btn pri grow" data-act="bakeHomeSave" data-k="${kind}">Mentés</button><button class="btn grow" data-act="bakeHomeCancel">Mégse</button></div>

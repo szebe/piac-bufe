@@ -38,5 +38,10 @@ await p.evaluate(()=>{ S.tab='more'; S.sub='bakery'; render(); }); await p.waitF
 // mégse
 await p.click('[data-act=bakeHomeEdit][data-k=arr]'); await p.selectOption('#bh_kifli','40'); await p.click('[data-act=bakeHomeCancel]'); await p.waitForTimeout(150);
 ok(await p.evaluate(()=>bArr(bakeDoc(today()),'kifli')) === 12, 'Mégse: nem változik');
+// zárt napok után a következő nyitvatartási nap helyes raggal („Vasárnapra”, „Hétfőre”, „Szerdára”…)
+const ragok = await p.evaluate(()=>{ const old = S.cfg, out = {}; S.cfg = {...old, openDays:[], closedDays:[]};
+  for(let n = 1; n <= 7; n++){ S.cfg.closedDays.push(ymd(addDays(new Date(), n))); const nx = addDays(new Date(), n + 1); S.cfg.openDays = [ymd(nx)];
+    const m = bakeRows(false).match(/>([^<>]+) rendelve</); out[nx.getDay()] = m && m[1]; } S.cfg = old; return out; });
+ok(JSON.stringify(ragok) === JSON.stringify({0:"Vasárnapra",1:"Hétfőre",2:"Keddre",3:"Szerdára",4:"Csütörtökre",5:"Péntekre",6:"Szombatra"}), 'napnevek ragja: ' + Object.values(ragok).join(', '));
 await p.screenshot({path: __dirname + '/../shot80.png', fullPage: true});
 console.log(fail ? `\n${fail} HIBA` : '\nMINDEN OK'); await b.close(); process.exit(fail ? 1 : 0); })();
