@@ -477,6 +477,10 @@ body.wide #app{max-width:1400px}
 .wbcard.new{border:3px solid #E8890C;animation:wbnew 1.6s ease-in-out infinite}
 @keyframes wbnew{0%,100%{box-shadow:0 0 0 0 rgba(232,137,12,.0)}50%{box-shadow:0 0 0 6px rgba(232,137,12,.3)}}
 .seqb{background:var(--fg);color:var(--surface);border-radius:8px;padding:1px 8px;font-weight:900;font-size:1.15rem;line-height:1.3;align-self:center}
+.dtodo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 10px 8px}
+.tchip{border:1.5px solid var(--accent);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:.92rem;color:var(--fg);text-align:left}
+.tchip.ok{opacity:.6;text-decoration:line-through}
+.todocard{border:2px solid var(--accent)}
 .wbno{font-size:1.7rem;font-weight:900;line-height:1}
 .wbeat{font-size:.8rem;font-weight:900;letter-spacing:.4px;text-transform:uppercase;padding:3px 9px;border-radius:7px;background:var(--fg);color:var(--surface)}
 .wbeat.h{background:#DDEAF2;color:#123E5C}
@@ -569,7 +573,7 @@ const S = {
   me: "", authEmail: "", authMe: "", needVerify: false, noAccess: false, lgMode: "in", adminUnlocked: ls.get("bufe.admin") === "1", unlockedId: "", pinFor: null, cashPop: null,
   tab: "home", sub: null, f:{}, weekOff:0, invTab:"stock", openItem:null, editItem:null,
   cashDate: today(), cashDraft:null, tempDate: today(), tempDraft:{},
-  shiftForm:null, shiftHist:null, notices:[], snooze:{}, alarmFor:null, soundOn:false, wake:null,
+  shiftForm:null, shiftHist:null, todos:[], todoForm:null, notices:[], snooze:{}, alarmFor:null, soundOn:false, wake:null,
   stockOpen:false, orderFormOpen:false, fzFix:null,
 };
 const meStaff = () => S.cfg.staff.find(s => s.id === S.me);
@@ -1045,6 +1049,18 @@ function closeWizard(){
   }
   return `<div class="alarm" role="dialog" aria-labelledby="alT"><div class="box calm">${body}</div></div>`;
 }
+/* ---------- napi teendők (todos): admin veszi fel a Műszak naptárban; aznap a büfé tabletjén (amelyik a bont nyomtatja) felugró ablak, az Üzenőfal tetején „Elvégezve” ---------- */
+/* todos/{id} = {date:"YYYY-MM-DD", text, time:"HH:MM"|"", yearly:bool, by, at, done:{[nap]: {by, at}}, deleted} */
+const todoOn = (t, d) => !t.deleted && (t.yearly ? (t.date.slice(4) === d.slice(4) && d >= t.date) : t.date === d);
+function todoOpen(){ const td = today(), y = +td.slice(0, 4), out = [];
+  (S.todos || []).forEach(t => { if(t.deleted || !t.date) return; let d = null;
+    if(!t.yearly){ if(t.date <= td) d = t.date; }
+    else { let o = y + t.date.slice(4); if(o > td) o = (y - 1) + t.date.slice(4); if(o >= t.date) d = o; }
+    if(d && !(t.done || {})[d]) out.push({t, d, late: d < td}); });
+  return out.sort((a, b) => a.d.localeCompare(b.d) || String(a.t.time || "").localeCompare(String(b.t.time || ""))); }
+const todoDoneToday = () => (S.todos || []).filter(t => todoOn(t, today()) && (t.done || {})[today()]);
+const todoHere = () => prnDev(); /* a büfé tabletje = amelyik a konyhai bont nyomtatja */
+function todoAlarmDue(){ const hm = new Date().toTimeString().slice(0, 5); return todoOpen().some(x => x.late || !x.t.time || hm >= x.t.time); }
 function alarmTick(){ try{ if(S.bakery && S.bakery.length) autoArrive(); }catch(e){}
   const now = Date.now(); if(isReadonly() || S.needLogin || !S.me || !meStaff() || S.pinFor){ if(isReadonly()) clearNativeNotifs(); if(S.alarmFor){ S.alarmFor = null; renderAlarm(); } return; } nativeSched();
   const due = dueOrders().filter(o => !(S.snooze[o.id] > now)).sort((a,b)=> pickupTs(a)-pickupTs(b));
@@ -1056,12 +1072,13 @@ function alarmTick(){ try{ if(S.bakery && S.bakery.length) autoArrive(); }catch(
   if(!next && invHere && invDue() && !(S.snooze[INV_ID()] > now)) next = { id: INV_ID() };
   if(!next && invHere && kremDue() && !(S.snooze[KREM_ID()] > now)) next = { id: KREM_ID() };
   if(!next && invHere && bakeCloseDue() && !(S.snooze["bake-"+today()] > now)) next = { id: "bake-"+today() };
+  if(!next && todoHere() && todoAlarmDue() && !(S.snooze["todo-"+today()] > now)) next = { id: "todo-"+today() };
   if(S.close){ document.title = "Büfé CRM"; return; }
   if(next){
     if(S.alarmFor !== next.id){ S.alarmFor = next.id; renderAlarm(); }
     if(!next.id.startsWith("web-") && (!lastBeep[next.id] || now - lastBeep[next.id] >= 5*60000 - 1000)){ lastBeep[next.id] = now; beep(); }
   } else if(S.alarmFor){ S.alarmFor = null; renderAlarm(); }
-  document.title = next ? (next.id.startsWith("cash-") ? "⏰ Kasszazárás" : next.id.startsWith("inv-") ? "⏰ Leltár!" : next.id.startsWith("krem-") ? "⏰ Krémleltár!" : next.id.startsWith("bake-") ? "⏰ Pékáru zárás!" : next.id.startsWith("vm-") ? "🌱 Vegán Malac beütés" : "⏰ Előrendelés!") : "Büfé CRM";
+  document.title = next ? (next.id.startsWith("cash-") ? "⏰ Kasszazárás" : next.id.startsWith("inv-") ? "⏰ Leltár!" : next.id.startsWith("krem-") ? "⏰ Krémleltár!" : next.id.startsWith("bake-") ? "⏰ Pékáru zárás!" : next.id.startsWith("vm-") ? "🌱 Vegán Malac beütés" : next.id.startsWith("todo-") ? "📋 Fontos teendő!" : "⏰ Előrendelés!") : "Büfé CRM";
 }
 /* ---------- native (Android app) notifications: alarms also fire when the app is closed ---------- */
 const LN = () => { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.LocalNotifications; };
@@ -1107,6 +1124,16 @@ function renderAlarm(){
       ${n > 1 ? `<div class="note w">Összesen ${n} új rendelés vár elfogadásra.</div>` : ""}
       <button class="btn pri" data-act="webOpen" data-id="${esc(o.id)}">Megnyitom</button>
     </div></div>`;
+    return;
+  }
+  if(S.alarmFor && S.alarmFor.startsWith("todo-")){ const L = todoOpen();
+    if(!L.length){ $("#overlay").innerHTML = ""; return; }
+    $("#overlay").innerHTML = `<div class="alarm" role="alertdialog" aria-labelledby="alT"><div class="box">
+      <span class="label">📋 Teendő</span>
+      <h2 id="alT">Fontos teendő mára az üzenőfalon!</h2>
+      <div class="muted">${L.map(x => esc(x.t.text) + (x.late ? " (lejárt)" : "")).join(" · ")}</div>
+      <button class="btn pri" data-act="todoGo">Megnézem</button>
+      <button class="btn ghost" data-act="snooze" data-id="todo-${today()}" data-min="60">Emlékeztess 1 óra múlva</button></div></div>`;
     return;
   }
   if(S.alarmFor && S.alarmFor.startsWith("bake-")){
@@ -1895,10 +1922,30 @@ function shiftView(){
     <div class="stack" style="gap:6px">${days.map(dayCard).join("")}</div>
     ${(()=>{ const n = 0, mine = ((S.unavail||{})[S.me]||[]).filter(d=>d>=today()).length;
       return `<section class="unbox ${S.unOpen?"open":""}" id="unbox"><button class="unhead" data-act="unOpen" aria-expanded="${!!S.unOpen}"><span class="grow">EZEKEN A NAPOKON NEM ÉREK RÁ</span>${n?`<span class="pill w">${n} átvehető</span>`:""}${mine?`<span class="pill d">${mine} napom</span>`:""}<span aria-hidden="true">${S.unOpen?"▴":"▾"}</span></button>${S.unOpen ? `<div class="unbody stack">${reqsBody()}</div>` : ""}</section>`; })()}
+    ${todoListCard()}
     <section class="card"><h3>Óraösszesítő</h3><div class="scroll"><table class="tbl"><thead><tr><th>Kolléga</th><th class="r">Ez a hét</th><th class="r">${MONTHS[mRef.getMonth()]}</th></tr></thead><tbody>
     ${ids.map(id=>`<tr><td><button class="namebtn" data-act="personCal" data-id="${esc(id)}">${esc(staffName(id))}</button></td><td class="r">${fmtN(totals[id]||0)} ó${tb[id]?`<br><span class="small bonc">ebből +${fmtN(tb[id])}</span>`:""}</td><td class="r">${fmtN(mt[id]||0)} ó${mb[id]?`<br><span class="small bonc">ebből +${fmtN(mb[id])}</span>`:""}</td></tr>`).join("")}</tbody></table><div class="small muted" style="margin-top:6px"><span class="bon">+1</span> plusz fizetett óra: pénteken, szombaton és vasárnap, ha legfeljebb 2-en vannak, fejenként +1; ezen felül szombaton és vasárnap mindenkinek +1.</div></div></section>
   </div>`;
 }
+function todoDay(d){ const L = (S.todos || []).filter(t => todoOn(t, d)), F = S.todoForm && S.todoForm.date === d ? S.todoForm : null, adm = isAdmin();
+  if(!L.length && !F && !adm) return "";
+  return `<div class="dtodo">${L.map(t => { const dn = (t.done || {})[d];
+      return `<button class="tchip ${dn ? "ok" : ""}" ${adm ? `data-act="todoEdit" data-id="${esc(t.id)}" data-date="${d}"` : "disabled"}>📋 ${esc(t.text)}${t.time ? ` <span class="num">${esc(t.time)}</span>` : ""}${t.yearly ? " · évente" : ""}${dn ? ` · ✓ ${esc(staffName(dn.by))}` : ""}</button>`; }).join("")}
+    ${adm && !F ? `<button class="lnk" data-act="todoAdd" data-date="${d}">+ Teendő</button>` : ""}
+    ${F && !F.list ? todoFormHtml(F) : ""}</div>`; }
+function todoFormHtml(F){ return `<div class="dform">${F.list ? `<label class="field"><span>Melyik napon?</span><input id="tdDate" type="date" data-f="todoForm.date" min="${today()}" value="${esc(F.date || "")}"></label>` : ""}<label class="field"><span>Teendő</span><input id="tdText" data-f="todoForm.text" value="${esc(F.text || "")}" placeholder="pl. Hűtő leolvasztása"></label>
+      <div class="row" style="flex-wrap:wrap"><label class="field"><span>Időpont (nem kötelező)</span><input id="tdTime" type="time" data-f="todoForm.time" value="${esc(F.time || "")}" style="width:auto"></label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:18px;font-weight:600"><input type="checkbox" id="tdYear" data-f="todoForm.yearly" ${F.yearly ? "checked" : ""} style="width:22px;height:22px;flex:none;margin:0"> Minden évben ezen a napon</label></div>
+      <div class="row"><button class="btn pri grow" data-act="todoSave">Mentés</button>${F.id ? `<button class="btn dng" data-act="todoDel">Törlés</button>` : ""}<button class="btn ghost" data-act="todoCancel">Mégse</button></div></div>`; }
+/* következő előfordulás (ma vagy később); egyszerinél null, ha elmúlt */
+function todoNext(t){ const td = today(); if(t.deleted) return null; if(!t.yearly) return t.date >= td ? t.date : null;
+  const y = +td.slice(0, 4); let o = y + t.date.slice(4); if(o < td) o = (y + 1) + t.date.slice(4); return o < t.date ? t.date : o; }
+function todoListCard(){ if(!isAdmin() || BACKEND !== "fb") return ""; const F = S.todoForm && S.todoForm.list ? S.todoForm : null;
+  const L = (S.todos || []).map(t => ({t, n: todoNext(t)})).filter(x => x.n).sort((a, b) => a.n.localeCompare(b.n));
+  return `<section class="card"><div class="row"><h3 class="grow" style="margin:0">📋 Előre beírt teendők</h3>${!F ? `<button class="btn sm" data-act="todoAdd" data-list="1">+ Új teendő</button>` : ""}</div>
+    <div class="small muted">Aznap a büfé tabletjén felugró ablak jelez, és az Üzenőfal tetején megjelenik, amíg valaki el nem végzi.</div>
+    ${F ? todoFormHtml(F) : ""}
+    ${L.length ? `<div class="list">${L.map(x => `<button class="li" style="text-align:left;width:100%;background:none;border:0" data-act="todoEdit" data-id="${esc(x.t.id)}" data-date="${x.n}" data-list="1"><span class="grow"><b>${esc(x.t.text)}</b><br><span class="small muted">${esc(fmtDay(x.n))}${x.t.time ? ", " + esc(x.t.time) : ""}${x.t.yearly ? " · évente" : ""}</span></span>›</button>`).join("")}</div>` : (!F ? `<div class="empty">Nincs előre beírt teendő.</div>` : "")}</section>`; }
 function dayCard(d){
   const closed = isClosed(d), hol = holidayName(d), es = shiftOf(d), doc = S.shifts[d];
   const form = S.shiftForm && S.shiftForm.date === d ? S.shiftForm : null;
@@ -1917,6 +1964,7 @@ function dayCard(d){
     <div class="daydate ${closed?"cl":""}"><span class="dnum">${MONTHS[dd.getMonth()].slice(0,3)}. ${dd.getDate()}.</span><span class="dname">${DAYS[dd.getDay()]}</span>${d===today()?'<span class="today">ma</span>':""}${closed?'<span class="zar">Zárva</span>':(!form?`<button class="dadd" data-act="shiftAdd" data-date="${d}" aria-label="Beosztás hozzáadása ${fmtDay(d)}">+</button>`:"")}</div>
     ${!closed ? `<div class="dbody">${es.length ? es.map((e,i)=>`<button class="schip sbtn" data-act="shiftEdit" data-date="${d}" data-i="${i}"><b>${esc(staffName(e.staffId))}</b> <span class="num">${e.start}–${e.end}</span>${bonusTag(d)}</button>`).join("") : `<span class="nobody">nincs beosztva</span>`}</div>` : ""}
     ${meta.length?`<div class="dmeta">${meta.join("")}</div>`:""}
+    ${todoDay(d)}
     ${form ? `<div class="dform"><div class="sfgrid"><label class="field"><span>Kolléga</span><select id="sfStaff" data-f="shiftForm.staffId">${[...shiftStaffOn(form.date), ...shiftStaff().filter(s=>s.id===form.staffId && unavailOn(s.id, form.date))].map(s=>`<option value="${esc(s.id)}" ${s.id===form.staffId?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
       <label class="field"><span>Kezdés</span><select id="sfStart" data-f="shiftForm.start">${STARTS.map(t=>`<option ${t===form.start?"selected":""}>${t}</option>`).join("")}</select></label>
       <label class="field"><span>Vége</span><select id="sfEnd" data-f="shiftForm.end">${ENDS.map(t=>`<option ${t===form.end?"selected":""}>${t}</option>`).join("")}</select></label>
@@ -2668,7 +2716,10 @@ function msgsView(){
   const log = [];
   S.msgs.forEach(m => { (m.edits||[]).forEach(e => log.push({at:e.at, txt:`${staffName(e.by)} módosította: „${e.before}” → „${e.after}”`})); if(m.deleted) log.push({at:m.deletedAt, txt:`${staffName(m.deletedBy)} törölte: „${m.text}”`}); });
   log.sort((a,b)=>b.at-a.at);
+  const tOpen = todoOpen(), tDone = todoDoneToday();
   return header("Üzenőfal") + `<div class="stack">${back}
+  ${tOpen.length || tDone.length ? `<section class="card todocard"><h3>📋 Mai teendők</h3><div class="list">${tOpen.map(x => `<div class="li"><span class="grow"><b>${esc(x.t.text)}</b><br><span class="small muted">${x.late ? `<span style="color:var(--danger);font-weight:700">Lejárt: ${esc(fmtDay(x.d))}</span>` : (x.t.time ? `${esc(x.t.time)}-ra` : "ma")}${x.t.yearly ? " · évente" : ""}</span></span><button class="btn sm pri" data-act="todoDone" data-id="${esc(x.t.id)}" data-d="${x.d}">Elvégezve</button></div>`).join("")}
+    ${tDone.map(t => { const dn = t.done[today()]; return `<div class="li"><span class="grow" style="opacity:.7"><s>${esc(t.text)}</s><br><span class="small muted">✓ ${esc(staffName(dn.by))}, ${tsLabel(dn.at)}</span></span></div>`; }).join("")}</div></section>` : ""}
   <section class="card"><label class="field"><span>Új üzenet</span><textarea id="msgText" data-f="f.msgText" placeholder="pl. csütörtökön később jön a szállító">${esc(S.f.msgText||"")}</textarea></label><div class="row"><button class="btn pri grow" data-act="msgPost">Közzététel</button><button class="btn grow" data-act="msgLaterToggle" aria-expanded="${!!S.f.msgLater}">Közzététel később</button></div>
   ${S.f.msgLater?`<div class="row"><label class="field grow"><span>Melyik naptól látszódjon?</span><input id="msgFrom" type="date" min="${ymd(addDays(new Date(),1))}" data-f="f.msgFrom" value="${esc(S.f.msgFrom||ymd(addDays(new Date(),1)))}"></label><button class="btn pri" style="align-self:flex-end" data-act="msgPostLater">Ütemezés</button></div>`:""}</section>
   ${scheduledMsgs().length?`<section class="card"><h3>Ütemezett üzenetek</h3><div class="list">${scheduledMsgs().map(m=>`<div class="li"><span class="grow"><b>${esc(m.text)}</b><br><span class="small muted">${esc(staffName(m.by))} · megjelenik: ${fmtDay(m.showFrom)}</span></span>${(m.by===S.me||isAdmin())?`<button class="btn sm dng" data-act="msgDel" data-id="${esc(m.id)}">${S.f.delConfirm===m.id?"Biztosan?":"Törlés"}</button>`:""}</div>`).join("")}</div></section>`:""}
@@ -3163,6 +3214,21 @@ const A = {
     const upd = {entered: true, enteredBy: S.me, enteredAt: Date.now(), enteredDay: today()}; Object.assign(v, upd); render();
     try{ await write("vegan/" + v.id, r => r.merge(upd)); }catch(e){ return; }
     toast("Köszönöm! A mai kasszazárásnál külön Vegán Malac bevételként jelenik meg.", 6000); },
+  todoGo(){ S.snooze["todo-" + today()] = Date.now() + 30*60000; lastBeep["todo-" + today()] = 0; S.alarmFor = null; renderAlarm(); A.goSub({sub: "msgs"}); },
+  todoAdd(d){ if(!isAdmin()) return; S.todoForm = {date: d.date || ymd(addDays(new Date(), 1)), text: "", time: "", yearly: false, list: !!d.list}; render(); setTimeout(() => { const e = $(d.list ? "#tdDate" : "#tdText"); if(e) e.focus(); }, 50); },
+  todoEdit(d){ if(!isAdmin()) return; const t = (S.todos || []).find(x => x.id === d.id); if(!t) return; S.todoForm = {date: d.list ? t.date : d.date, id: t.id, text: t.text, time: t.time || "", yearly: !!t.yearly, list: !!d.list}; render(); },
+  todoCancel(){ S.todoForm = null; render(); },
+  async todoSave(){ const F = S.todoForm; if(!F || !isAdmin()) return; const text = String(F.text || "").trim(); if(!text) return toast("Írd be, mi a teendő.");
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(F.date || "")) return toast("Válaszd ki a napot.");
+    const doc = {text, time: F.time || "", yearly: !!F.yearly, ...(F.list ? {date: F.date} : {})};
+    if(F.id){ const t = (S.todos || []).find(x => x.id === F.id) || {}; Object.assign(t, doc); await write("todos/" + F.id, r => r.merge({...doc, editedBy: S.me, editedAt: Date.now()})); }
+    else { const id = db.collection("todos").doc().id, nd = {...doc, date: F.date, done: {}, ...by()}; S.todos = [...(S.todos || []), {id, ...nd}]; await write("todos/" + id, r => r.set(nd)); }
+    S.todoForm = null; toast(doc.yearly ? "Teendő mentve – minden évben ezen a napon jelez." : "Teendő mentve."); render(); },
+  async todoDel(){ const F = S.todoForm; if(!F || !F.id || !isAdmin()) return; if(!confirm("Biztosan törlöd ezt a teendőt?")) return;
+    const t = (S.todos || []).find(x => x.id === F.id); if(t) t.deleted = true; S.todoForm = null; render();
+    await write("todos/" + F.id, r => r.merge({deleted: true, deletedBy: S.me, deletedAt: Date.now()})); },
+  async todoDone(d){ const t = (S.todos || []).find(x => x.id === d.id); if(!t || !d.d) return; const v = {by: S.me, at: Date.now()};
+    t.done = {...(t.done || {}), [d.d]: v}; render(); alarmTick(); await write("todos/" + t.id, r => r.merge({done: {[d.d]: v}})); toast("Elvégezve – köszönjük!"); },
   snooze(d){ S.snooze[d.id] = Date.now() + (Number(d.min)||5)*60000; lastBeep[d.id] = 0; S.alarmFor = null; render(); },
   goShift(d){ const target = parseYmd(d.date), wd = (target.getDay()+6)%7; const ws = addDays(target, -wd); ws.setHours(0,0,0,0);
     S.weekOff = Math.round((ws - weekStart(0)) / (7*86400000)); S.tab="shift"; S.sub=null; S.personCal=null; S.shiftForm=null; window.scrollTo(0,0); render();
@@ -3699,6 +3765,7 @@ function wire(){
     firstShift = false; const m = {}; q.docs.forEach(x => { const d = x.data(); m[d.date||x.id] = d; }); S.shifts = m; render(); }, err);
   db.collection("cash").orderBy("date","desc").limit(400).onSnapshot({includeMetadataChanges:true}, q => { S.cash = q.docs.map(x=>x.data()); S.cashLoaded = !q.metadata || !q.metadata.fromCache || S.cashLoaded; alarmTick(); render(); }, err);
   db.collection("temps").orderBy("date","desc").limit(62).onSnapshot(q => { S.temps = q.docs.map(x=>x.data()); render(); }, err);
+  db.collection("todos").onSnapshot(q => { S.todos = q.docs.map(x => ({id: x.id, ...x.data()})); render(); alarmTick(); }, err);
   db.collection("messages").orderBy("at","desc").limit(40).onSnapshot(q => { S.msgs = q.docs.map(x=>({id:x.id, ...x.data()})); render(); if(S.sub==="msgs") markRead(); }, err);
   if(BACKEND==="fb") subWaste();
   else db.collection("moves").where("type","==","selejt").orderBy("at","desc").limit(1000).onSnapshot(q => { S.wasteLog = q.docs.map(x=>({id:x.id, ...x.data()})); if(S.tab==="stock") render(); }, err);
