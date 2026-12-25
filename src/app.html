@@ -1051,11 +1051,18 @@ function closeWizard(){
 }
 /* ---------- napi teendők (todos): admin veszi fel a Műszak naptárban; aznap a büfé tabletjén (amelyik a bont nyomtatja) felugró ablak, az Üzenőfal tetején „Elvégezve” ---------- */
 /* todos/{id} = {date:"YYYY-MM-DD", text, time:"HH:MM"|"", yearly:bool, by, at, done:{[nap]: {by, at}}, deleted} */
-const todoOn = (t, d) => !t.deleted && (t.yearly ? (t.date.slice(4) === d.slice(4) && d >= t.date) : t.date === d);
-function todoOpen(){ const td = today(), y = +td.slice(0, 4), out = [];
-  (S.todos || []).forEach(t => { if(t.deleted || !t.date) return; let d = null;
-    if(!t.yearly){ if(t.date <= td) d = t.date; }
-    else { let o = y + t.date.slice(4); if(o > td) o = (y - 1) + t.date.slice(4); if(o >= t.date) d = o; }
+const todoRep = t => t.repeat || (t.yearly ? "yearly" : ""); /* "" egyszeri | "monthly" | "yearly" (régi: yearly:true) */
+const REP_TXT = {monthly: " · havonta", yearly: " · évente"};
+/* adott év/hónap előfordulása: a nap a hónap utolsó napjára csúszik, ha nincs olyan (pl. 31 → ápr. 30.; febr. 29 → febr. 28.) */
+const todoOcc = (t, y, m) => { const dom = +t.date.slice(8), dim = new Date(y, m, 0).getDate(); return `${y}-${pad(m)}-${pad(Math.min(dom, dim))}`; };
+function todoOn(t, d){ if(t.deleted || !t.date || d < t.date) return false; const r = todoRep(t), y = +d.slice(0, 4), m = +d.slice(5, 7);
+  if(r === "monthly") return todoOcc(t, y, m) === d; if(r === "yearly") return +t.date.slice(5, 7) === m && todoOcc(t, y, m) === d; return t.date === d; }
+/* legutóbbi előfordulás (≤ nap) és következő (≥ nap) */
+function todoPrev(t, td){ if(!t.date || td < t.date) return null; const r = todoRep(t); if(!r) return t.date;
+  let y = +td.slice(0, 4), m = r === "yearly" ? +t.date.slice(5, 7) : +td.slice(5, 7), o = todoOcc(t, y, m);
+  if(o > td){ if(r === "yearly") y--; else if(--m < 1){ m = 12; y--; } o = todoOcc(t, y, m); } return o >= t.date ? o : null; }
+function todoOpen(){ const td = today(), out = [];
+  (S.todos || []).forEach(t => { if(t.deleted || !t.date) return; const d = todoPrev(t, td);
     if(d && !(t.done || {})[d]) out.push({t, d, late: d < td}); });
   return out.sort((a, b) => a.d.localeCompare(b.d) || String(a.t.time || "").localeCompare(String(b.t.time || ""))); }
 const todoDoneToday = () => (S.todos || []).filter(t => todoOn(t, today()) && (t.done || {})[today()]);
@@ -1930,22 +1937,23 @@ function shiftView(){
 function todoDay(d){ const L = (S.todos || []).filter(t => todoOn(t, d)), F = S.todoForm && S.todoForm.date === d ? S.todoForm : null, adm = isAdmin();
   if(!L.length && !F && !adm) return "";
   return `<div class="dtodo">${L.map(t => { const dn = (t.done || {})[d];
-      return `<button class="tchip ${dn ? "ok" : ""}" ${adm ? `data-act="todoEdit" data-id="${esc(t.id)}" data-date="${d}"` : "disabled"}>📋 ${esc(t.text)}${t.time ? ` <span class="num">${esc(t.time)}</span>` : ""}${t.yearly ? " · évente" : ""}${dn ? ` · ✓ ${esc(staffName(dn.by))}` : ""}</button>`; }).join("")}
+      return `<button class="tchip ${dn ? "ok" : ""}" ${adm ? `data-act="todoEdit" data-id="${esc(t.id)}" data-date="${d}"` : "disabled"}>📋 ${esc(t.text)}${t.time ? ` <span class="num">${esc(t.time)}</span>` : ""}${REP_TXT[todoRep(t)] || ""}${dn ? ` · ✓ ${esc(staffName(dn.by))}` : ""}</button>`; }).join("")}
     ${adm && !F ? `<button class="lnk" data-act="todoAdd" data-date="${d}">+ Teendő</button>` : ""}
     ${F && !F.list ? todoFormHtml(F) : ""}</div>`; }
 function todoFormHtml(F){ return `<div class="dform">${F.list ? `<label class="field"><span>Melyik napon?</span><input id="tdDate" type="date" data-f="todoForm.date" min="${today()}" value="${esc(F.date || "")}"></label>` : ""}<label class="field"><span>Teendő</span><input id="tdText" data-f="todoForm.text" value="${esc(F.text || "")}" placeholder="pl. Hűtő leolvasztása"></label>
       <div class="row" style="flex-wrap:wrap"><label class="field"><span>Időpont (nem kötelező)</span><input id="tdTime" type="time" data-f="todoForm.time" value="${esc(F.time || "")}" style="width:auto"></label>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:18px;font-weight:600"><input type="checkbox" id="tdYear" data-f="todoForm.yearly" ${F.yearly ? "checked" : ""} style="width:22px;height:22px;flex:none;margin:0"> Minden évben ezen a napon</label></div>
+      <label class="field"><span>Ismétlés</span><select id="tdRep" data-f="todoForm.repeat">${[["", "Egyszeri"], ["monthly", "Havonta (minden hónap ugyanezen a napján)"], ["yearly", "Évente (minden évben ugyanezen a napon)"]].map(([v, l]) => `<option value="${v}" ${(F.repeat || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
       <div class="row"><button class="btn pri grow" data-act="todoSave">Mentés</button>${F.id ? `<button class="btn dng" data-act="todoDel">Törlés</button>` : ""}<button class="btn ghost" data-act="todoCancel">Mégse</button></div></div>`; }
 /* következő előfordulás (ma vagy később); egyszerinél null, ha elmúlt */
-function todoNext(t){ const td = today(); if(t.deleted) return null; if(!t.yearly) return t.date >= td ? t.date : null;
-  const y = +td.slice(0, 4); let o = y + t.date.slice(4); if(o < td) o = (y + 1) + t.date.slice(4); return o < t.date ? t.date : o; }
+function todoNext(t){ const td = today(); if(t.deleted || !t.date) return null; const r = todoRep(t); if(!r) return t.date >= td ? t.date : null;
+  if(td <= t.date) return t.date; let y = +td.slice(0, 4), m = r === "yearly" ? +t.date.slice(5, 7) : +td.slice(5, 7), o = todoOcc(t, y, m);
+  if(o < td){ if(r === "yearly") y++; else if(++m > 12){ m = 1; y++; } o = todoOcc(t, y, m); } return o; }
 function todoListCard(){ if(!isAdmin() || BACKEND !== "fb") return ""; const F = S.todoForm && S.todoForm.list ? S.todoForm : null;
   const L = (S.todos || []).map(t => ({t, n: todoNext(t)})).filter(x => x.n).sort((a, b) => a.n.localeCompare(b.n));
   return `<section class="card"><div class="row"><h3 class="grow" style="margin:0">📋 Előre beírt teendők</h3>${!F ? `<button class="btn sm" data-act="todoAdd" data-list="1">+ Új teendő</button>` : ""}</div>
     <div class="small muted">Aznap a büfé tabletjén felugró ablak jelez, és az Üzenőfal tetején megjelenik, amíg valaki el nem végzi.</div>
     ${F ? todoFormHtml(F) : ""}
-    ${L.length ? `<div class="list">${L.map(x => `<button class="li" style="text-align:left;width:100%;background:none;border:0" data-act="todoEdit" data-id="${esc(x.t.id)}" data-date="${x.n}" data-list="1"><span class="grow"><b>${esc(x.t.text)}</b><br><span class="small muted">${esc(fmtDay(x.n))}${x.t.time ? ", " + esc(x.t.time) : ""}${x.t.yearly ? " · évente" : ""}</span></span>›</button>`).join("")}</div>` : (!F ? `<div class="empty">Nincs előre beírt teendő.</div>` : "")}</section>`; }
+    ${L.length ? `<div class="list">${L.map(x => `<button class="li" style="text-align:left;width:100%;background:none;border:0" data-act="todoEdit" data-id="${esc(x.t.id)}" data-date="${x.n}" data-list="1"><span class="grow"><b>${esc(x.t.text)}</b><br><span class="small muted">${esc(fmtDay(x.n))}${x.t.time ? ", " + esc(x.t.time) : ""}${REP_TXT[todoRep(x.t)] || ""}</span></span>›</button>`).join("")}</div>` : (!F ? `<div class="empty">Nincs előre beírt teendő.</div>` : "")}</section>`; }
 function dayCard(d){
   const closed = isClosed(d), hol = holidayName(d), es = shiftOf(d), doc = S.shifts[d];
   const form = S.shiftForm && S.shiftForm.date === d ? S.shiftForm : null;
@@ -2718,7 +2726,7 @@ function msgsView(){
   log.sort((a,b)=>b.at-a.at);
   const tOpen = todoOpen(), tDone = todoDoneToday();
   return header("Üzenőfal") + `<div class="stack">${back}
-  ${tOpen.length || tDone.length ? `<section class="card todocard"><h3>📋 Mai teendők</h3><div class="list">${tOpen.map(x => `<div class="li"><span class="grow"><b>${esc(x.t.text)}</b><br><span class="small muted">${x.late ? `<span style="color:var(--danger);font-weight:700">Lejárt: ${esc(fmtDay(x.d))}</span>` : (x.t.time ? `${esc(x.t.time)}-ra` : "ma")}${x.t.yearly ? " · évente" : ""}</span></span><button class="btn sm pri" data-act="todoDone" data-id="${esc(x.t.id)}" data-d="${x.d}">Elvégezve</button></div>`).join("")}
+  ${tOpen.length || tDone.length ? `<section class="card todocard"><h3>📋 Mai teendők</h3><div class="list">${tOpen.map(x => `<div class="li"><span class="grow"><b>${esc(x.t.text)}</b><br><span class="small muted">${x.late ? `<span style="color:var(--danger);font-weight:700">Lejárt: ${esc(fmtDay(x.d))}</span>` : (x.t.time ? `${esc(x.t.time)}-ra` : "ma")}${REP_TXT[todoRep(x.t)] || ""}</span></span><button class="btn sm pri" data-act="todoDone" data-id="${esc(x.t.id)}" data-d="${x.d}">Elvégezve</button></div>`).join("")}
     ${tDone.map(t => { const dn = t.done[today()]; return `<div class="li"><span class="grow" style="opacity:.7"><s>${esc(t.text)}</s><br><span class="small muted">✓ ${esc(staffName(dn.by))}, ${tsLabel(dn.at)}</span></span></div>`; }).join("")}</div></section>` : ""}
   <section class="card"><label class="field"><span>Új üzenet</span><textarea id="msgText" data-f="f.msgText" placeholder="pl. csütörtökön később jön a szállító">${esc(S.f.msgText||"")}</textarea></label><div class="row"><button class="btn pri grow" data-act="msgPost">Közzététel</button><button class="btn grow" data-act="msgLaterToggle" aria-expanded="${!!S.f.msgLater}">Közzététel később</button></div>
   ${S.f.msgLater?`<div class="row"><label class="field grow"><span>Melyik naptól látszódjon?</span><input id="msgFrom" type="date" min="${ymd(addDays(new Date(),1))}" data-f="f.msgFrom" value="${esc(S.f.msgFrom||ymd(addDays(new Date(),1)))}"></label><button class="btn pri" style="align-self:flex-end" data-act="msgPostLater">Ütemezés</button></div>`:""}</section>
@@ -3215,15 +3223,16 @@ const A = {
     try{ await write("vegan/" + v.id, r => r.merge(upd)); }catch(e){ return; }
     toast("Köszönöm! A mai kasszazárásnál külön Vegán Malac bevételként jelenik meg.", 6000); },
   todoGo(){ S.snooze["todo-" + today()] = Date.now() + 30*60000; lastBeep["todo-" + today()] = 0; S.alarmFor = null; renderAlarm(); A.goSub({sub: "msgs"}); },
-  todoAdd(d){ if(!isAdmin()) return; S.todoForm = {date: d.date || ymd(addDays(new Date(), 1)), text: "", time: "", yearly: false, list: !!d.list}; render(); setTimeout(() => { const e = $(d.list ? "#tdDate" : "#tdText"); if(e) e.focus(); }, 50); },
-  todoEdit(d){ if(!isAdmin()) return; const t = (S.todos || []).find(x => x.id === d.id); if(!t) return; S.todoForm = {date: d.list ? t.date : d.date, id: t.id, text: t.text, time: t.time || "", yearly: !!t.yearly, list: !!d.list}; render(); },
+  todoAdd(d){ if(!isAdmin()) return; S.todoForm = {date: d.date || ymd(addDays(new Date(), 1)), text: "", time: "", repeat: "", list: !!d.list}; render(); setTimeout(() => { const e = $(d.list ? "#tdDate" : "#tdText"); if(e) e.focus(); }, 50); },
+  todoEdit(d){ if(!isAdmin()) return; const t = (S.todos || []).find(x => x.id === d.id); if(!t) return; S.todoForm = {date: d.list ? t.date : d.date, id: t.id, text: t.text, time: t.time || "", repeat: todoRep(t), list: !!d.list}; render(); },
   todoCancel(){ S.todoForm = null; render(); },
   async todoSave(){ const F = S.todoForm; if(!F || !isAdmin()) return; const text = String(F.text || "").trim(); if(!text) return toast("Írd be, mi a teendő.");
     if(!/^\d{4}-\d{2}-\d{2}$/.test(F.date || "")) return toast("Válaszd ki a napot.");
-    const doc = {text, time: F.time || "", yearly: !!F.yearly, ...(F.list ? {date: F.date} : {})};
+    const rp = ["monthly", "yearly"].includes(F.repeat) ? F.repeat : "";
+    const doc = {text, time: F.time || "", repeat: rp, yearly: rp === "yearly", ...(F.list ? {date: F.date} : {})};
     if(F.id){ const t = (S.todos || []).find(x => x.id === F.id) || {}; Object.assign(t, doc); await write("todos/" + F.id, r => r.merge({...doc, editedBy: S.me, editedAt: Date.now()})); }
     else { const id = db.collection("todos").doc().id, nd = {...doc, date: F.date, done: {}, ...by()}; S.todos = [...(S.todos || []), {id, ...nd}]; await write("todos/" + id, r => r.set(nd)); }
-    S.todoForm = null; toast(doc.yearly ? "Teendő mentve – minden évben ezen a napon jelez." : "Teendő mentve."); render(); },
+    S.todoForm = null; toast(rp === "yearly" ? "Teendő mentve – minden évben ezen a napon jelez." : rp === "monthly" ? "Teendő mentve – minden hónapban ezen a napon jelez." : "Teendő mentve."); render(); },
   async todoDel(){ const F = S.todoForm; if(!F || !F.id || !isAdmin()) return; if(!confirm("Biztosan törlöd ezt a teendőt?")) return;
     const t = (S.todos || []).find(x => x.id === F.id); if(t) t.deleted = true; S.todoForm = null; render();
     await write("todos/" + F.id, r => r.merge({deleted: true, deletedBy: S.me, deletedAt: Date.now()})); },

@@ -51,6 +51,19 @@ const far = await p.evaluate(()=>ymd(addDays(new Date(), 120)));
 await p.fill('#tdDate', far); await p.fill('#tdText', 'Kéményseprő'); await p.fill('#tdTime', '08:30'); await p.click('[data-act=todoSave]'); await p.waitForTimeout(300);
 ok(await p.evaluate(far => [...window.__store.values()].some(v => v.text === 'Kéményseprő' && v.date === far && v.time === '08:30'), far), 'Előre beírt teendők: 120 nappal későbbre is felvehető');
 ok(/Kéményseprő/.test(await p.textContent('body')) && /Évi tűzoltókészülék/.test(await p.textContent('body')), 'a listában a közelgő teendők');
+// havonta ismétlődő: hónap vége kezelése, előző havi el nem végzett „lejárt”, UI-ból választható
+ok(await p.evaluate(()=>{ const t = {date:'2026-01-31', repeat:'monthly'}; return todoOn(t,'2026-01-31') && todoOn(t,'2026-02-28') && todoOn(t,'2026-03-31') && todoOn(t,'2026-04-30') && !todoOn(t,'2026-04-29') && !todoOn(t,'2025-12-31'); }), 'havonta: 31-e → febr. 28., ápr. 30.; a felvétel előtt nem');
+ok(await p.evaluate(()=>{ const t = {date:'2024-02-29', repeat:'yearly'}; return todoOn(t,'2025-02-28') && todoOn(t,'2028-02-29') && !todoOn(t,'2028-02-28'); }), 'évente febr. 29.: nem szökőévben febr. 28.');
+const mDate = await p.evaluate(()=>{ const d = addDays(new Date(), -40); return ymd(d); });
+await p.evaluate(md => firebase.firestore().doc('todos/m1').set({date: md, text: 'Havi zsírfogó-ürítés', time: '', repeat: 'monthly', done: {}, by: 'tamas', at: 1}), mDate); await p.waitForTimeout(200);
+const mo = await p.evaluate(()=>todoOpen().filter(x => x.t.id === 'm1').map(x => x.d));
+ok(mo.length === 1 && mo[0] > mDate, 'havonta: a legutóbbi (el nem végzett) előfordulás nyitott (' + mo.join(',') + ')');
+ok(await p.evaluate(()=>{ const n = todoNext(S.todos.find(x => x.id === 'm1')); return n >= today() && n <= ymd(addDays(new Date(), 31)); }), 'havonta: következő előfordulás egy hónapon belül');
+await p.evaluate(()=>{ S.snooze['todo-'+today()]=Date.now()+1e8; S.alarmFor=null; renderAlarm(); S.tab='shift'; S.sub=null; S.todoForm=null; render(); }); await p.waitForTimeout(150);
+await p.click('[data-act=todoAdd][data-list="1"]'); await p.waitForTimeout(100);
+await p.fill('#tdText', 'Rágcsálóirtás'); await p.selectOption('#tdRep', 'monthly'); await p.click('[data-act=todoSave]'); await p.waitForTimeout(300);
+ok(await p.evaluate(() => [...window.__store.values()].some(v => v.text === 'Rágcsálóirtás' && v.repeat === 'monthly' && v.yearly === false)), 'UI: havonta ismétlődő teendő felvehető');
+ok(/Rágcsálóirtás[\s\S]*havonta/.test(await p.textContent('body')), 'listában „havonta” jelölés');
 // nem admin nem vehet fel
 const q = await b.newPage({viewport:{width:1280,height:900}}); await login(q, 'b');
 await q.evaluate(()=>{ S.tab='shift'; S.sub=null; render(); }); await q.waitForTimeout(200);
