@@ -12,7 +12,15 @@ await login(p, 'tamas');
 const td = await p.evaluate(()=>today()), past = await p.evaluate(()=>ymd(addDays(new Date(), -2))), fut = await p.evaluate(()=>ymd(addDays(new Date(), 3)));
 // felvétel a naptárban (UI)
 await p.evaluate(()=>{ S.tab='shift'; S.sub=null; render(); }); await p.waitForTimeout(200);
-await p.click(`[data-act=todoAdd][data-date="${td}"]`); await p.fill('#tdText', 'Hűtő leolvasztása'); await p.click('[data-act=todoSave]'); await p.waitForTimeout(300);
+await p.evaluate(()=>{ if(isClosed(today())) S.cfg.openDays = [...(S.cfg.openDays||[]), today()]; render(); });
+ok(!(await p.$('.dcard [data-act=todoAdd]')), 'a napkártyákon alapból nincs „+ Teendő”');
+await p.click(`[data-act=shiftAdd][data-date="${td}"]`); await p.waitForTimeout(100);
+ok((await p.$$('.dcard [data-act=todoAdd]')).length === 1 && !!(await p.$('#sfStaff')), 'a nap + gombja után: beosztás űrlap és alatta egy „+ Teendő”');
+await p.click(`.dcard [data-act=todoAdd][data-date="${td}"]`); await p.waitForTimeout(100);
+ok(!(await p.$('#sfStaff')) && !!(await p.$('.dcard #tdText')), '„+ Teendő” → a beosztás űrlap helyén a teendő űrlapja');
+await p.click(`[data-act=shiftAdd][data-date="${td}"]`); await p.waitForTimeout(100);
+ok(!(await p.$('#tdText')) && !!(await p.$('#sfStaff')), 'újra a + → vissza a beosztáshoz (egyszerre csak egy űrlap)');
+await p.click(`.dcard [data-act=todoAdd][data-date="${td}"]`); await p.fill('#tdText', 'Hűtő leolvasztása'); await p.click('[data-act=todoSave]'); await p.waitForTimeout(300);
 let T = await p.evaluate(()=>[...window.__store.entries()].filter(([k])=>k.startsWith('todos/')).map(([k,v])=>v));
 ok(T.length === 1 && T[0].text === 'Hűtő leolvasztása' && T[0].date === td && !T[0].yearly, 'admin felvette mára a naptárban');
 ok(/Hűtő leolvasztása/.test(await p.$$eval('.dtodo', els => els.map(e => e.textContent).join(' '))), 'a naptárnapon látszik'); await p.evaluate(()=>{ const c = [...document.querySelectorAll('.dcard')].find(x => /ma/.test((x.querySelector('.today')||{}).textContent||'')); if(c) c.scrollIntoView(); }); await p.screenshot({path: __dirname + '/../shot98.png'});
@@ -67,5 +75,7 @@ ok(/Rágcsálóirtás[\s\S]*havonta/.test(await p.textContent('body')), 'listáb
 // nem admin nem vehet fel
 const q = await b.newPage({viewport:{width:1280,height:900}}); await login(q, 'b');
 await q.evaluate(()=>{ S.tab='shift'; S.sub=null; render(); }); await q.waitForTimeout(200);
-ok(!(await q.$('[data-act=todoAdd]')), 'nem admin: nincs „+ Teendő” gomb');
+await q.evaluate(()=>{ if(isClosed(today())) S.cfg.openDays = [...(S.cfg.openDays||[]), today()]; render(); });
+await q.click(`[data-act=shiftAdd][data-date="${td}"]`); await q.waitForTimeout(100);
+ok(!!(await q.$('#sfStaff')) && !(await q.$('[data-act=todoAdd]')), 'nem admin: a + után sincs „+ Teendő”');
 console.log(fail ? `\n${fail} HIBA` : '\nMINDEN OK'); await b.close(); process.exit(fail ? 1 : 0); })();
