@@ -104,6 +104,12 @@ textarea{min-height:70px;resize:vertical}
 .pill.ok{background:var(--accent-soft);color:var(--ok)}
 .pill.w{background:var(--warn-soft);color:var(--warn)}
 .pill.d{background:var(--danger-soft);color:var(--danger)}
+/* sürgős rendelnivaló: gomb a Készlet tételénél, piros sor a Főoldalon a „Rendelni kell” alatt */
+.itinfo{display:flex;align-items:center;gap:12px}
+.itinfo>.grow{min-width:0;display:flex;flex-direction:column;gap:10px}
+.btn.urgbtn{flex:0 0 auto;background:transparent;border:2px solid var(--danger);color:var(--danger);padding:9px 16px}
+.btn.urgbtn.on,.pill.urg,.urgline{background:var(--danger);color:var(--surface)}
+.urgline{display:block;margin-top:8px;padding:7px 10px;border-radius:8px}
 .time{font-family:var(--display);font-weight:800;font-size:1.25rem;font-variant-numeric:tabular-nums;min-width:58px}
 .day{display:flex;flex-direction:column;gap:8px}
 .day.closed>*:not(.daydate){opacity:.6}
@@ -321,7 +327,7 @@ body.incall.wide .pcart{top:58px}
 .newitem h3{color:var(--ni-ink)}
 :root{--ni-bg:#eaf1fb;--ni-line:#7fa6d9;--ni-ink:#1f4f8a}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ni-bg:#16233a;--ni-line:#3d6aa8;--ni-ink:#a9c8f0}}
-body.ro [data-act=homeExp],body.ro [data-act=homeWd],body.ro [data-act=msgNew],body.ro [data-act=newOrder],body.ro [data-act=invStart],body.ro [data-act=shiftAdd],body.ro [data-act=pinToggle],body.ro .msgok,body.ro .msgnew,body.ro .newitem,body.ro .wsel{display:none!important}
+body.ro [data-act=homeExp],body.ro [data-act=homeWd],body.ro [data-act=msgNew],body.ro [data-act=newOrder],body.ro [data-act=invStart],body.ro [data-act=shiftAdd],body.ro [data-act=pinToggle],body.ro [data-act=urgToggle],body.ro .msgok,body.ro .msgnew,body.ro .newitem,body.ro .wsel{display:none!important}
 body.ro select[data-qty],body.ro select[data-fz],body.ro select[data-invq]{pointer-events:none}
 body.ro .qsel span[aria-hidden]{visibility:hidden}
 .ucal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
@@ -1223,7 +1229,11 @@ function bonusOf(ds){ const wd = parseYmd(ds).getDay(), n = shiftOf(ds).length; 
 const bonusTag = ds => { const b = bonusOf(ds); return b ? ` <span class="bon" title="Plusz fizetett óra">+${b}</span>` : ""; };
 function hoursOf(e){ const t = s => (+s.slice(0,2)) + (+s.slice(3,5))/60; return Math.max(0, t(e.end) - t(e.start)); }
 function weekStart(off){ const d = new Date(); const wd = (d.getDay()+6)%7; d.setHours(0,0,0,0); return addDays(d, -wd + off*7); }
-function lowItems(){ return S.items.filter(i => i.min > 0 && (i.stock||0) < i.min); }
+const isLow = i => i.min > 0 && (i.stock||0) < i.min;
+// rendelni kell: minimum alatti, vagy kézzel sürgősnek jelölt tétel (items/<id>.urgent = {at, by})
+function lowItems(){ return S.items.filter(i => isLow(i) || i.urgent); }
+// ha a készlet nőtt és eléri a minimumot, a sürgős jelölés magától lekerül
+const urgOff = (it, q) => it.urgent && q > (it.stock||0) && q >= num(it.min) ? {urgent: null} : {};
 const UNITS = ["db","karton","doboz","csomag","üveg","kg","liter"];
 function U(it){ return (it && it.unit) || "db"; }
 function PC(it){ return U(it)==="db" ? (Number(it.perCarton)||0) : 0; }
@@ -1839,7 +1849,8 @@ function homeViewInner(){
   const lp = leltarPending(), lt = leltarToday();
 
   const low = lowItems();
-  if(low.length) notes.push(`<div class="note w"><span class="grow">Rendelni kell: ${low.map(i=>esc(i.name)).join(", ")}</span></div>`);
+  if(low.length){ const urg = low.filter(i => i.urgent), rest = low.filter(i => !i.urgent), nm = L => L.map(i=>esc(i.name)).join(", ");
+    notes.push(`<div class="note w"><span class="grow">Rendelni kell${rest.length ? `: ${nm(rest)}` : ""}${urg.length ? `<span class="urgline">Sürgős: ${nm(urg)}</span>` : ""}</span></div>`); }
   const unc = uncoveredDays();
   if(unc.length) notes.push(`<div class="note d"><span class="grow">Nincs beosztva senki: ${unc.map(s=>fmtDay(s).split(",")[0]).join(", ")}</span><button class="btn sm" data-act="nav" data-tab="shift">Műszak</button></div>`);
   const um = unreadMsgs();
@@ -2117,16 +2128,17 @@ function itemsView(){
   ${q && !items.length ? `<div class="card"><div class="empty">Nincs találat: „${esc(q)}”</div></div>` : ""}
   ${canDrag?`<div class="small muted">Fogd meg a ⠿ jelet, és húzd a tételt a helyére.</div>`:""}
   ${items.length ? `<section class="card"><div class="list" id="itemList">${items.map(it=>{
-    const low = it.min>0 && (it.stock||0) < it.min, open = S.openItem===it.id;
+    const low = isLow(it), open = S.openItem===it.id;
     return `<div class="item ${open?"open":""}" data-iid="${esc(it.id)}" ${open?"":`data-act="itemOpen" data-id="${esc(it.id)}" role="button" tabindex="0" aria-expanded="false"`}>
       <div class="head" ${open?`data-act="itemOpen" data-id="${esc(it.id)}" role="button" tabindex="0" aria-expanded="true" style="cursor:pointer"`:""}>${canDrag && !open?`<span class="drag" aria-label="Áthelyezés" title="Húzd a helyére">⠿</span>`:""}<span class="grow">${pins.includes(it.id)?'<span aria-label="Kitűzve" title="Kitűzve">📌 </span>':""}<b>${esc(it.name)}</b></span>
-      <span class="num" style="text-align:right"><b>${fmtN(it.stock||0)} ${U(it)}</b><br>${low?'<span class="pill w">rendelni kell</span>':""}${isAdmin() && num(it.cost) > 0 ? `<span class="small muted">${ft(it.cost)}/${esc(U(it))}</span>` : ""}</span><span class="chev" aria-hidden="true">›</span></div>
+      <span class="num" style="text-align:right"><b>${fmtN(it.stock||0)} ${U(it)}</b><br>${low?'<span class="pill w">rendelni kell</span>':""}${it.urgent&&!open?`${low?"<br>":""}<span class="pill urg">sürgős</span>`:""}${isAdmin() && num(it.cost) > 0 ? `<span class="small muted">${ft(it.cost)}/${esc(U(it))}</span>` : ""}</span><span class="chev" aria-hidden="true">›</span></div>
       ${open?`<label class="qsel"><span>Készleten: ${fmtN(it.stock||0)} ${U(it)}</span><span aria-hidden="true">▾</span><select id="qs_${esc(it.id)}" data-qty="${esc(it.id)}" aria-label="Készleten lévő darabszám módosítása">${qtyOptions(it)}</select></label>
         ${it.wasteable?`<label class="qsel wsel"><span>Selejt: válassz mennyiséget</span><span aria-hidden="true">▾</span><select id="ws_${esc(it.id)}" data-waste="${esc(it.id)}" aria-label="Selejtezett darabszám"><option value="" selected>–</option>${wasteOptions(it)}</select></label>
         <div class="small muted">A kiválasztott mennyiséget azonnal selejtként könyveli le, és ennyivel csökkenti a készletet. A Selejt fülön visszakövethető.</div>`:""}
-        <div class="small">${it.min?`Minimum: <b>${fmtN(it.min)} ${U(it)}</b>`:"Nincs minimum beállítva."}</div>
+        <div class="itinfo"><div class="grow"><div class="small">${it.min?`Minimum: <b>${fmtN(it.min)} ${U(it)}</b>`:"Nincs minimum beállítva."}</div>
         ${WH.some(w => inWh(it, w[0])) ? `<div class="small">Raktárban: ${WH.filter(w => inWh(it, w[0])).map(w => `${esc(w[2])} <b>${fmtN(whQ(it, w[0]))} ${esc(U(it))}</b>`).join(" · ")}</div>` : ""}
-        <div class="small">Leltár: ${[it.monday!==false?"hétfő (teljes)":"", (it.partial||it.krem)?"csütörtök (részleges)":"", it.monthly!==false?"havi":""].filter(Boolean).join(", ") || "nincs ütemezett leltárban"}</div>
+        <div class="small">Leltár: ${[it.monday!==false?"hétfő (teljes)":"", (it.partial||it.krem)?"csütörtök (részleges)":"", it.monthly!==false?"havi":""].filter(Boolean).join(", ") || "nincs ütemezett leltárban"}</div></div>
+        <button class="btn urgbtn ${it.urgent?"on":""}" data-act="urgToggle" data-id="${esc(it.id)}" aria-pressed="${!!it.urgent}">${it.urgent?"Sürgős ✓":"Sürgős"}</button></div>
         <div class="small"><b>Beérkezések:</b> ${(it.inLog||[]).length ? (it.inLog||[]).map(e=>`<br>${tsLabel(e.at)} · <b>+${fmtN(e.qty)} ${U(it)}</b> · ${esc(staffName(e.by))}`).join("") : "még nincs rögzítve (ha a Készleten értéket növeled, beérkezésként kerül ide)."}</div>
         <button class="btn ${pins.includes(it.id)?"":"ghost"}" style="width:100%" data-act="pinToggle" data-id="${esc(it.id)}">${pins.includes(it.id) ? "📌 Kitűzés levétele" : `📌 Kitűzés az első helyekre (${pins.length}/3)`}</button>
         ${isAdmin()?`<hr>${itemForm(it)}`:""}`:""}
@@ -2184,7 +2196,7 @@ function invView(){
 }
 async function countItem(it, q){
   const usage = it.lastCount!=null ? (it.lastCount + (it.inSince||0) - (it.wasteSince||0) - q) : null;
-  const patch = {stock:q, lastCount:q, lastCountDate:today(), inSince:0, wasteSince:0}; Object.assign(it, patch);
+  const patch = {stock:q, lastCount:q, lastCountDate:today(), inSince:0, wasteSince:0, ...urgOff(it, q)}; Object.assign(it, patch);
   await write("items/"+it.id, r => r.update({...patch, changedAt:Date.now()})); await addMove({itemId:it.id, type:"leltar", qty:q, usage});
 }
 function leltarForm(lt){
@@ -2572,7 +2584,7 @@ async function purchSave(){ const E = S.pe; if(!E || S.f.pSaving) return;
       const [iid, loc] = key.split("|"), it = allItems().find(x => x.id === iid); if(!it) continue;
       if(loc !== "bufe"){ await whSet(it, loc, Math.max(0, whQ(it, loc) + delta), delta > 0 ? {type: "be", qty: delta, pid: id} : {type: "modositas", qty: Math.max(0, whQ(it, loc) + delta), delta, pid: id}); continue; }
       const q = Math.max(0, Math.round((num(it.stock) + delta) * 100) / 100), now = Date.now();
-      const patch = {stock: q}; if(delta > 0){ const e = {at: now, qty: delta, by: S.me}; patch.inSince = (it.inSince||0) + delta; patch.lastIn = e; patch.inLog = [e, ...(it.inLog||[])].slice(0, 5); }
+      const patch = {stock: q, ...urgOff(it, q)}; if(delta > 0){ const e = {at: now, qty: delta, by: S.me}; patch.inSince = (it.inSince||0) + delta; patch.lastIn = e; patch.inLog = [e, ...(it.inLog||[])].slice(0, 5); }
       Object.assign(it, patch); await write("items/" + iid, r => r.update({...patch, changedAt: now})); await addMove({itemId: iid, type: delta > 0 ? "be" : "modositas", qty: delta > 0 ? delta : q, ...(delta > 0 ? {} : {delta}), after: q, name: it.name, pid: id}); }
     // Készlet-ár: a beszerzés egységárával felülírja (készlet-egységre számolva), ha ez nem régebbi a meglévőnél
     const costMsg = [];
@@ -3154,7 +3166,7 @@ const A = {
     if(d.to === "in"){ await whSet(it, loc, whQ(it, loc) + n, {type: "be", qty: n}); S.f.whN = ""; render(); return toast(`${it.name}: +${fmtN(n)} ${U(it)} – ${whName(loc, true)}`); }
     if(n > whQ(it, loc) + 1e-9) return toast(`Ebben a raktárban csak ${fmtN(whQ(it, loc))} ${U(it)} van.`);
     const wh = {...(it.wh || {}), [loc]: Math.round((whQ(it, loc) - n) * 100) / 100}, now = Date.now(), patch = {wh};
-    if(d.to === "bufe"){ const q = Math.round((num(it.stock) + n) * 100) / 100, e = {at: now, qty: n, by: S.me}; Object.assign(patch, {stock: q, inSince: (it.inSince||0) + n, lastIn: e, inLog: [e, ...(it.inLog||[])].slice(0, 5)}); }
+    if(d.to === "bufe"){ const q = Math.round((num(it.stock) + n) * 100) / 100, e = {at: now, qty: n, by: S.me}; Object.assign(patch, {stock: q, ...urgOff(it, q), inSince: (it.inSince||0) + n, lastIn: e, inLog: [e, ...(it.inLog||[])].slice(0, 5)}); }
     else wh[d.to] = Math.round((whQ(it, d.to) + n) * 100) / 100;
     Object.assign(it, patch); S.f.whN = ""; render();
     await write("items/" + it.id, r => r.update({...patch, changedAt: now})); await addMove({itemId: it.id, name: it.name, type: "atvitel", qty: n, from: loc, to: d.to, loc});
@@ -3318,6 +3330,8 @@ const A = {
   niToggle(){ S.niOpen = !S.niOpen; render(); if(S.niOpen) setTimeout(()=>{ const el = document.querySelector(".newitem"); if(!el) return; const r = el.getBoundingClientRect(), tabs = document.querySelector(".tabs"), top = document.querySelector(".top");
     const bottomLimit = window.innerHeight - (tabs ? tabs.offsetHeight : 0) - 12, topLimit = (top ? top.getBoundingClientRect().bottom : 0) + 8;
     let dy = r.bottom - bottomLimit; if(dy > 0){ dy = Math.min(dy, r.top - topLimit); if(dy > 0) window.scrollBy({top: dy, behavior: "smooth"}); } }, 30); },
+  async urgToggle(d){ const it = S.items.find(i=>i.id===d.id); if(!it) return; const urgent = it.urgent ? null : {at: Date.now(), by: S.me};
+    it.urgent = urgent; render(); await write("items/"+it.id, r => r.update({urgent})); toast(urgent ? `${it.name}: sürgős, a Főoldalon pirosan látszik.` : `${it.name}: sürgős jelölés levéve.`); },
   async pinToggle(d){ let pins = pinnedIds(); const it = S.items.find(i=>i.id===d.id); if(!it) return;
     if(pins.includes(d.id)) pins = pins.filter(x=>x!==d.id);
     else { if(pins.length >= 3) return toast("Már 3 tétel ki van tűzve. Előbb vegyél le egyet."); pins = [...pins, d.id]; }
@@ -3346,7 +3360,7 @@ const A = {
       if(q==="karton") return toast(`${it.name}: a karton csak egész szám lehet.`); if(q==="krem") return toast(`${it.name}: csak egész darabszám adható meg.`); todo.push([it,q]); }
     if(!todo.length) return toast("Nem írtál be mennyiséget.");
     for(const [it,q] of todo){ const usage = it.lastCount!=null ? (it.lastCount + (it.inSince||0) - (it.wasteSince||0) - q) : null;
-      const patch = {stock:q, lastCount:q, lastCountDate:today(), inSince:0, wasteSince:0}; Object.assign(it, patch); ["K","D"].forEach(s=>delete S.f["lt_"+it.id+s]);
+      const patch = {stock:q, lastCount:q, lastCountDate:today(), inSince:0, wasteSince:0, ...urgOff(it, q)}; Object.assign(it, patch); ["K","D"].forEach(s=>delete S.f["lt_"+it.id+s]);
       await write("items/"+it.id, r => r.update({...patch, changedAt:Date.now()})); await addMove({itemId:it.id, type:"leltar", qty:q, usage}); }
     S.f.leltarAll = false; render(); toast(`${todo.length} tétel leltára mentve.`); },
   async itemAdd(){ const name=(S.f.niName||"").trim(); if(!name) return toast("Add meg a nevét."); if(S.items.some(i=>i.name.toLowerCase()===name.toLowerCase())) return toast("Ilyen nevű tétel már van.");
@@ -3541,7 +3555,7 @@ async function onFz(el){
 async function onQty(el){
   const it = S.items.find(i=>i.id===el.dataset.qty); if(!it) return;
   const q = num(el.value), old = it.stock||0, delta = Math.round((q-old)*100)/100; if(!delta) return;
-  const now = Date.now(), patch = {stock:q};
+  const now = Date.now(), patch = {stock:q, ...urgOff(it, q)};
   if(delta>0){ patch.inSince = (it.inSince||0) + delta; const e = {at:now, qty:delta, by:S.me}; patch.lastIn = e; patch.inLog = [e, ...(it.inLog||[])].slice(0,5); }
   Object.assign(it, patch); S.openItem = null; render();
   await write("items/"+it.id, r => r.update({...patch, changedAt:now}));
