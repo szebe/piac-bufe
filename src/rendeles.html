@@ -68,7 +68,7 @@ h3 small{font-weight:500;color:var(--muted);font-size:13px}
 .chip.s-mustar{background:#FFF4C4;border:2px solid #E0AE10;color:#6B5000}.chip.s-mustar.on{background:#F2C230;border-color:#B98A00;color:#3A2A00}
 .chip.s-majo{background:#FFFCF0;border:2px solid #E6D7A6;color:#5E4E1E}.chip.s-majo.on{background:#F6EBC4;border-color:#B49A52;color:#3F3312}
 .chips.sm{gap:6px}.chips.sm .chip{padding:0 11px;min-height:40px;font-size:14px;gap:4px}.chips.sm .chip svg{width:20px;height:20px}
-.barvars{display:flex;gap:6px;flex:none}.barvars .pill{min-height:46px;padding:4px 12px;border-radius:12px}.barvars .pill b{font-size:15px}.barvars .pill span{font-size:12px}
+.barvars{display:flex;gap:6px;flex:none}.barvars .pill:not(.on){color:var(--ink)}.barvars .pill{min-height:46px;padding:4px 12px;border-radius:12px}.barvars .pill b{font-size:15px}.barvars .pill span{font-size:12px}
 .xrow{display:flex;gap:10px;align-items:flex-start}
 .chk{border:0;border-bottom:1px solid var(--line3);background:var(--card);display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:56px;font-size:16px;text-align:left;width:100%}
 .chk:last-child{border-bottom:0}
@@ -314,8 +314,8 @@ function go(screen){
   S.screen = screen; render(); window.scrollTo(0,0); }
 window.addEventListener("popstate", () => { if(S.screen !== "menu"){ S.screen = "menu"; S.err = {}; render(); window.scrollTo(0,0); } });
 
-const IMG = {mh: "img/mh.jpg", mg: "img/mg.jpg", ms: "img/ms.jpg", hb: "img/hb.jpg"}, IMG_K = {mh: "img/mh-k.jpg", mg: "img/mg-k.jpg", ms: "img/ms-k.jpg"}; /* IMG_K: közelebbi, kicsi kivágás az étlap listájához (ha nincs, az IMG megy) */ /* termékfotók – a többinél ikon, amíg nincs fotó */
-const IMG_BIG = new Set(["mh", "mg", "ms", "hb"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
+const IMG = {mh: "img/mh.jpg", mg: "img/mg.jpg", ms: "img/ms.jpg", hb: "img/hb.jpg", hd: "img/hd.jpg"}, IMG_K = {mh: "img/mh-k.jpg", mg: "img/mg-k.jpg", ms: "img/ms-k.jpg", hb: "img/hb-k.jpg", hd: "img/hd-k.jpg"}; /* IMG_K: közelebbi, kicsi kivágás az étlap listájához (ha nincs, az IMG megy) */ /* termékfotók – a többinél ikon, amíg nincs fotó */
+const IMG_BIG = new Set(["mh", "mg", "ms", "hb", "hd"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
 const BURGER_ICO = svg('<path d="M4 7h16M4 12h16M4 17h16"/>', 30, "currentColor", 2.4);
 const CART_ICO = svg('<path d="M3 4h2.5l2.2 11h10.6l2-8H7"/><circle cx="9.5" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/>', 34, "currentColor", 2.1);
 const ARROW = svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 30, "currentColor", 2.4);
