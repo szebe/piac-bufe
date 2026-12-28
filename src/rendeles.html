@@ -141,6 +141,9 @@ h3 small{font-weight:500;color:var(--muted);font-size:13px}
 .pillx{margin:0 auto;width:max-content;max-width:calc(100% - 32px);background:var(--cream);color:var(--burg2);border-radius:999px;padding:6px 22px;font-family:Oswald,'Arial Narrow',sans-serif;font-weight:700;font-style:italic;font-size:19px;text-align:center}
 .hdr .pad{height:14px}
 .hero{display:block;width:100%;aspect-ratio:814/428;object-fit:cover;background:#3a1c14}
+.pimg{position:relative;overflow:hidden;aspect-ratio:3/2;background:var(--soft)}.pimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.pimg .inr{animation:pinr .5s cubic-bezier(.22,.9,.3,1) both}.pimg .outl{animation:poutl .5s cubic-bezier(.22,.9,.3,1) both}.pimg .inl{animation:pinl .5s cubic-bezier(.22,.9,.3,1) both}.pimg .outr{animation:poutr .5s cubic-bezier(.22,.9,.3,1) both}
+@keyframes pinr{from{transform:translateX(100%)}to{transform:none}}@keyframes poutl{from{transform:none}to{transform:translateX(-100%)}}@keyframes pinl{from{transform:translateX(-100%)}to{transform:none}}@keyframes poutr{from{transform:none}to{transform:translateX(100%)}}
 .mi{width:100%;display:flex;align-items:stretch;gap:0;border:1.5px solid var(--burg);background:var(--card);border-radius:14px;padding:6px;text-align:left;min-height:78px;color:var(--ink)}
 .mi.off{opacity:.55}
 .mi .ph{width:78px;flex:none;border-radius:9px;overflow:hidden;background:var(--soft);display:flex;align-items:center;justify-content:center}
@@ -305,7 +308,7 @@ const $ = id => document.getElementById(id);
 function toast(t){ const el = $("toast"); el.innerHTML = `<div class="toast">${esc(t)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(()=>el.innerHTML="", 3200); }
 function render(){ const y = window.scrollY, f = document.activeElement && document.activeElement.id;
   $("app").innerHTML = S.screen==="item" ? itemView() : S.screen==="cart" ? cartView() : S.screen==="status" ? statusView() : S.screen==="blocked" ? blockedView() : S.screen==="card" ? cardView() : menuView();
-  if(f && $(f)) $(f).focus({preventScroll:true}); if(S.keepScroll) window.scrollTo(0, y); S.keepScroll = false; }
+  if(f && $(f)) $(f).focus({preventScroll:true}); if(S.keepScroll) window.scrollTo(0, y); S.keepScroll = false; imgSync(); }
 function focusErr(id){ if(!id) return; const el = document.getElementById(id); if(!el) return; el.scrollIntoView({block:"center", behavior:"smooth"}); try{ navigator.vibrate && navigator.vibrate(60); }catch(e){} }
 /* Vissza gomb: a tételből / kosárból / állapotlapról az étlapra lép, nem hagyja el az oldalt */
 function go(screen){
@@ -316,6 +319,21 @@ window.addEventListener("popstate", () => { if(S.screen !== "menu"){ S.screen = 
 
 const IMG = {mh: "img/mh.jpg", mg: "img/mg.jpg", ms: "img/ms.jpg", hb: "img/hb.jpg", hd: "img/hd.jpg"}, IMG_K = {mh: "img/mh-k.jpg", mg: "img/mg-k.jpg", ms: "img/ms-k.jpg", hb: "img/hb-k.jpg", hd: "img/hd-k.jpg"}; /* IMG_K: közelebbi, kicsi kivágás az étlap listájához (ha nincs, az IMG megy) */ /* termékfotók – a többinél ikon, amíg nincs fotó */
 const IMG_BIG = new Set(["mh", "mg", "ms", "hb", "hd"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
+/* Extrás fotók: www/img/<tétel>_<kulcs>[_<kulcs>].jpg (kulcsok ábécérendben, pl. mh_lhagyma.jpg, mh_lhagyma_psajt.jpg, hb_dhus_sajtos.jpg) – a listát a build.py tölti ki a mappából */
+const IMG_X = /*@kepek*/[]/*@kepek-vége*/;
+/* a választáshoz illő fotó: ami a legtöbb kiválasztott extrát mutatja (egyezésnél az utoljára koppintott); ha nincs ilyen fotó, az alapkép */
+function pickImg(it, s){ const on = (it.vars && !it.flav && s.v !== it.vars[0].k ? [s.v] : []).concat((it.extras||[]).filter(e => s.extras[e.k]).map(e => e.k));
+  let best = null, bp = 0; IMG_X.forEach(f => { const [id, ...ks] = f.split("_"); if(id !== it.id || !ks.length || !ks.every(k => on.includes(k))) return;
+    const pt = ks.length * 2 + (ks.includes(S.lastX) ? 1 : 0); if(pt > bp){ best = f; bp = pt; } });
+  return best ? "img/" + best + ".jpg" : IMG[it.id]; }
+/* termékfotó cseréje: extra felvételekor az új kép jobbról úszik be, levételkor balról vissza; addig a régi marad, amíg az új be nem töltött */
+function imgSync(){ if(S.screen !== "item" || !IMG_BIG.has(S.cur)) return; const id = S.cur, it = MENU.find(i => i.id === id), want = pickImg(it, S.sel); if(want === S.imgSrc) return;
+  const im = new Image(), back = S.imgBack; im.alt = it.name;
+  im.onload = () => { const box = $("pimg"); if(!box || S.screen !== "item" || S.cur !== id || S.imgSrc === want || pickImg(it, S.sel) !== want) return; S.imgSrc = want;
+    const old = box.lastElementChild; if(!old || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return box.replaceChildren(im);
+    box.replaceChildren(old, im); old.className = back ? "outr" : "outl"; im.className = back ? "inl" : "inr"; im.onanimationend = () => { im.className = ""; if(old.parentNode) old.remove(); }; };
+  im.src = want; }
+function imgPreload(id){ if(navigator.connection && navigator.connection.saveData) return; setTimeout(() => IMG_X.forEach(f => { if(f.split("_")[0] === id) new Image().src = "img/" + f + ".jpg"; }), 250); }
 const BURGER_ICO = svg('<path d="M4 7h16M4 12h16M4 17h16"/>', 30, "currentColor", 2.4);
 const CART_ICO = svg('<path d="M3 4h2.5l2.2 11h10.6l2-8H7"/><circle cx="9.5" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/>', 34, "currentColor", 2.1);
 const ARROW = svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 30, "currentColor", 2.4);
@@ -368,7 +386,7 @@ function itemView(){
   const barVars = it.vars && it.vars.length <= 2 && it.vars.every(v => v.n.length <= 7), hotSide = it.hot && it.extras && it.extras.length, xChips = it.extras && it.extras.length > 1;
   const hotBtn = `<button class="hot2 ${s.hot?"on":""}" data-act="hot" aria-label="Csípősség: ${HOT_SHORT[s.hot]} – koppints: csípősebb"><span class="hotlab">${HOT_SHORT[s.hot]}</span><span style="display:flex;gap:2px">${[1,2,3].map(i=>chili(i<=s.hot)).join("")}</span></button>`;
   return `<div class="bar"><button class="back" data-act="menu" aria-label="Vissza az étlaphoz">${BACK}</button><h1>${esc(it.name)}</h1>${barVars ? `<div class="barvars" role="group" aria-label="${esc(it.varTitle || "Fajta")}">${it.vars.map(v=>`<button class="pill ${s.v===v.k?"on":""}" aria-pressed="${s.v===v.k}" data-act="var" data-k="${v.k}"><b>${s.v===v.k?CHECK("currentColor"):""}${esc(v.n)}</b><span>${ft(v.p)}</span></button>`).join("")}</div>` : ""}</div>
-  ${IMG_BIG.has(it.id) ? `<img src="${IMG[it.id]}" alt="${esc(it.name)}" style="display:block;width:100%;aspect-ratio:3/2;object-fit:cover">` : ""}
+  ${IMG_BIG.has(it.id) ? `<div class="pimg" id="pimg"><img src="${S.imgSrc || (S.imgSrc = pickImg(it, s))}" alt="${esc(it.name)}"></div>` : ""}
   <main class="body">
     ${it.vars && !barVars ? `<section class="col"><h3>${esc(it.varTitle)} <small>· válassz egyet</small></h3><div class="grid" style="grid-template-columns:repeat(${it.grid||3},minmax(0,1fr))">${it.vars.map(v=>`<button class="pill ${s.v===v.k?"on":""}" aria-pressed="${s.v===v.k}" data-act="var" data-k="${v.k}"><b>${s.v===v.k?CHECK("currentColor"):""}${esc(v.n)}</b><span>${ft(v.p)}</span></button>`).join("")}</div>${it.note?`<div style="font-size:13px;color:var(--muted)">${esc(it.note)}</div>`:""}</section>` : ""}
     ${it.flav ? `<section class="col"><h3>${esc(it.flavTitle || "Fajta")} <small>· válassz egyet</small></h3><div class="grid" style="grid-template-columns:repeat(${it.flav.length > 3 ? 2 : it.flav.length},minmax(0,1fr))">${it.flav.map(f=>`<button class="pill ${s.f===f.k?"on":""}" aria-pressed="${s.f===f.k}" data-act="flav" data-k="${f.k}"><b>${s.f===f.k?CHECK("currentColor"):""}${esc(f.n)}</b></button>`).join("")}</div></section>` : ""}
@@ -531,13 +549,13 @@ const A = {
     try{ if(navigator.share){ await navigator.share({title: "Piac Büfé", text, url}); return; } }catch(e){ return; }
     try{ await navigator.clipboard.writeText(text + " " + url); toast("Meghívó kimásolva – illeszd be egy üzenetbe."); }catch(e){ toast("Kódod: " + L.code); } },
   loyLeave(){ if(!S.confirmLeave){ S.confirmLeave = true; S.keepScroll = true; return render(); } S.confirmLeave = false; ls.del("pb.loyal"); if(unsubLoy) unsubLoy(); S.loy = null; toast("Kiléptél ezen a telefonon. Az adataid törléséhez szólj a pultnál."); go("menu"); }, cart(){ S.err = {}; go("cart"); }, showStatus(){ go("status"); },
-  open(d){ const it = MENU.find(i=>i.id===d.id); if((S.pub.soldOut||{})[it.id]) return toast(it.name + " ma elfogyott."); S.cur = it.id; S.sel = newSel(it); S.qty = 1; go("item"); },
-  var(d){ S.sel.v = d.k; S.keepScroll = true; render(); },
+  open(d){ const it = MENU.find(i=>i.id===d.id); if((S.pub.soldOut||{})[it.id]) return toast(it.name + " ma elfogyott."); S.cur = it.id; S.sel = newSel(it); S.qty = 1; S.imgSrc = S.lastX = null; go("item"); imgPreload(it.id); },
+  var(d){ const it = MENU.find(i=>i.id===S.cur); S.imgBack = d.k === it.vars[0].k; S.lastX = d.k; S.sel.v = d.k; S.keepScroll = true; render(); },
   sauce(d){ const sc = S.sel.sauces, on = !sc[d.k]; if(on){ if(d.k === NO_SAUCE) SAUCES.forEach(k => { sc[k] = false; }); else sc[NO_SAUCE] = false; } sc[d.k] = on; delete S.err.sauce; S.keepScroll = true; render(); },
   cheese(d){ S.sel.cheese = d.k; S.keepScroll = true; render(); },
   flav(d){ S.sel.f = d.k; S.keepScroll = true; render(); },
   without(d){ S.sel.without[d.k] = !S.sel.without[d.k]; S.keepScroll = true; render(); },
-  extra(d){ S.sel.extras[d.k] = !S.sel.extras[d.k]; S.keepScroll = true; render(); },
+  extra(d){ S.sel.extras[d.k] = !S.sel.extras[d.k]; S.imgBack = !S.sel.extras[d.k]; S.lastX = S.imgBack ? null : d.k; S.keepScroll = true; render(); },
   hot(){ S.sel.hot = (S.sel.hot + 1) % 4; S.keepScroll = true; render(); },
   qty(d){ S.qty = Math.max(1, Math.min(MAX_QTY, S.qty + (+d.d))); S.keepScroll = true; render(); },
   add(){ const it = MENU.find(i=>i.id===S.cur), s = S.sel; if(it.sauce && !Object.values(s.sauces).some(Boolean)){ S.err = {sauce:1}; S.keepScroll = true; render(); focusErr("sec-sauce"); return; }

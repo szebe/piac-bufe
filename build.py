@@ -10,6 +10,12 @@ for name in ["src/app.html", "src/rendeles.html"]:
     n, k = re.subn(r"/\*@menu\*/.*?/\*@menu-vége\*/", lambda m: "/*@menu*/\n" + menu + "\n/*@menu-vége*/", t, flags=re.S)
     if k != 1: raise SystemExit(f"{name}: hiányzik a /*@menu*/ … /*@menu-vége*/ jelölés")
     if n != t: f.write_text(n, encoding="utf-8"); print("étlap frissítve:", name)
+# extrás termékfotók listája (www/img/<tétel>_<kulcs>….jpg) → src/rendeles.html IMG_X
+f = root / "src/rendeles.html"; t = f.read_text(encoding="utf-8")
+xs = sorted(x.stem for x in (root / "www/img").glob("*_*.jpg"))
+n, k = re.subn(r"/\*@kepek\*/.*?/\*@kepek-vége\*/", lambda m: "/*@kepek*/" + json.dumps(xs) + "/*@kepek-vége*/", t, flags=re.S)
+if k != 1: raise SystemExit("src/rendeles.html: hiányzik a /*@kepek*/ … /*@kepek-vége*/ jelölés")
+if n != t: f.write_text(n, encoding="utf-8"); print("extrás fotók:", ", ".join(xs) or "nincs")
 src = (root / "src/app.html").read_text(encoding="utf-8")
 ver = hashlib.sha1(src.encode()).hexdigest()[:10]
 import datetime
