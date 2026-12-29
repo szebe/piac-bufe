@@ -7,7 +7,7 @@ let h = fsx.readFileSync(__dirname + '/../www/rendeles.html', 'utf8'); const dl 
 h = h.replace(/<script src="firebase[^"]*"><\/script>/g, '').replace('<head>', '<head>\n' + dl + '\n<script src="../test/mockfb.js"></script>'); fsx.writeFileSync(F, h);
 const b = await chromium.launch(); const p = await b.newPage({viewport:{width:400,height:868}}); p.on('pageerror', e=>{ console.log('PAGEERR', e.message); fail++; });
 await p.goto('file://' + F); await p.waitForTimeout(700);
-const ids = ['mh','mg','ms','hb','hd'];
+const ids = ['mh','mg','ms','hb','hd','pv','kv'];
 for(const id of ids){ const i = await p.evaluate(id => MENU.findIndex(x => x.id === id), id);
   const src = await p.evaluate(id => IMG_K[id], id); const el = await p.$(`.mi .ph img[src="${src}"]`); if(el) await el.scrollIntoViewIfNeeded(); await p.waitForTimeout(150);
   ok(i >= 0 && !!el && await el.evaluate(e => e.complete && e.naturalWidth === 312), id + ': kis kép a listában betölt'); }
