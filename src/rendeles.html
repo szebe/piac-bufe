@@ -321,7 +321,7 @@ window.addEventListener("popstate", () => { if(S.screen !== "menu"){ S.screen = 
 const IMG = {mh: "img/mh.jpg", mg: "img/mg.jpg", ms: "img/ms.jpg", hb: "img/hb.jpg", hd: "img/hd.jpg", pv: "img/pv.jpg", kv: "img/kv.jpg"}, IMG_K = {mh: "img/mh-k.jpg", mg: "img/mg-k.jpg", ms: "img/ms-k.jpg", hb: "img/hb-k.jpg", hd: "img/hd-k.jpg", pv: "img/pv-k.jpg", kv: "img/kv-k.jpg"}; /* IMG_K: közelebbi, kicsi kivágás az étlap listájához (ha nincs, az IMG megy) */ /* termékfotók – a többinél ikon, amíg nincs fotó */
 const IMG_BIG = new Set(["mh", "mg", "ms", "hb", "hd", "pv", "kv"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
 /* Extrás fotók: www/img/<tétel>_<kulcs>[_<kulcs>].jpg (kulcsok ábécérendben, pl. mh_lhagyma.jpg, mh_lhagyma_psajt.jpg, hb_dhus_sajtos.jpg) – a listát a build.py tölti ki a mappából */
-const IMG_X = /*@kepek*/[]/*@kepek-vége*/;
+const IMG_X = /*@kepek*/["kv_hab", "kv_tej", "kv_tsz"]/*@kepek-vége*/;
 /* a választáshoz illő fotó: ami a legtöbb kiválasztott extrát mutatja (egyezésnél az utoljára koppintott); ha nincs ilyen fotó, az alapkép */
 function pickImg(it, s){ const on = (it.vars && !it.flav && s.v !== it.vars[0].k ? [s.v] : []).concat((it.extras||[]).filter(e => s.extras[e.k]).map(e => e.k));
   let best = null, bp = 0; IMG_X.forEach(f => { const [id, ...ks] = f.split("_"); if(id !== it.id || !ks.length || !ks.every(k => on.includes(k))) return;
