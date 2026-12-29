@@ -592,7 +592,7 @@ const MENU = [
   {id:"mh",cat:"Melegszendvics",name:"Húsos melegszendvics",sub:"friss, ropogósra sütve",price:950,kind:"sandwich",extras:SZ,hot:1},
   {id:"mg",cat:"Melegszendvics",name:"Gombás melegszendvics",sub:"friss, ropogósra sütve",price:900,kind:"sandwich",extras:SZ,hot:1},
   {id:"ms",cat:"Melegszendvics",name:"Sajtos melegszendvics",sub:"friss, ropogósra sütve",price:850,kind:"sandwich",extras:SZ,hot:1},
-  {id:"hb",cat:"Hamburger, hot dog, virsli",name:"Hamburger",sub:"sima vagy sajtos",kind:"burger",varTitle:"Fajta",vars:[{k:"sima",n:"Sima",p:1500},{k:"sajtos",n:"Sajtos",p:1700}],extras:[{k:"dhus",n:"Dupla hús",p:650}],ingr:["Ketchup","Mustár","Majonéz","Vegyes vágott savanyúság","Lila hagyma"],hot:1},
+  {id:"hb",cat:"Hamburger, hot dog, virsli",name:"Hamburger",sub:"sima vagy sajtos",kind:"burger",varTitle:"Fajta",vars:[{k:"sima",n:"Sima",p:1500},{k:"sajtos",n:"Sajtos",p:1700}],extras:[{k:"psajt",n:"Plusz sajt",nv:{sajtos:"Dupla sajt"},p:200},{k:"dhus",n:"Dupla hús",p:650}],ingr:["Ketchup","Mustár","Majonéz","Vegyes vágott savanyúság","Lila hagyma"],hot:1},
   {id:"hd",cat:"Hamburger, hot dog, virsli",name:"Hot dog",sub:"szósszal, kiegészítőkkel",price:1200,kind:"hotdog",sauce:1,extraTitle:"Éhes vagyok, extrával kérem",extras:[{k:"sajt",n:"Sajt",p:200},{k:"phagyma",n:"Pirított hagyma",p:100},{k:"dvirsli",n:"Dupla virsli",p:600}],hot:1},
   {id:"pv",cat:"Hamburger, hot dog, virsli",name:"Pár virsli",sub:"kenyérrel, mustárral",price:1400,kind:"hotdog",extras:[{k:"pvirsli",n:"Plusz 1 virsli",p:650}],hot:1},
   {id:"kv",cat:"Kávé",name:"Kávé",nameVar:"",sub:"fekete, tejes, cappuccino, forró csoki",kind:"cup",varTitle:"Milyet kérsz?",grid:2,vars:[{k:"f",n:"Kávé",p:350},{k:"tej",n:"Kávé tejjel",p:400},{k:"tsz",n:"Kávé tejszínnel",p:400},{k:"hab",n:"Kávé habbal",p:400},{k:"cap",n:"Cappuccino",p:400},{k:"fcs",n:"Forró csoki",p:400}]},
@@ -603,6 +603,7 @@ const MENU = [
 const HOT = ["Nem csípős","csípős","közepesen csípős","nagyon csípős"];          // így kerül a rendelésbe / bonra
 const HOT_SHORT = ["Nem csípős","Kicsit","Közepesen","Nagyon"];                  // gombfelirat
 const SAUCES = ["Ketchup","Mustár","Majonéz"], NO_SAUCE = "Szósz nélkül";
+const exN = (e, s) => (e.nv && e.nv[s.v]) || e.n;
 function newSel(it){ return {v: it.vars ? it.vars[0].k : null, f: it.flav ? it.flav[0].k : null, extras:{}, cheese:"none", sauces:{}, without:{}, note:"", hot:0}; }
 function unit(it, s){ let p = it.vars ? it.vars.find(x=>x.k===s.v).p : it.price;
   (it.extras||[]).forEach(e => { if(s.extras[e.k]) p += e.p; }); if(it.cheese) p += it.cheese.find(c=>c.k===s.cheese).p; return p; }
@@ -615,7 +616,7 @@ function selFromLine(it, name, o){ const s = newSel(it), lo = (o||[]).map(x => S
     if(x === "szósz nélkül"){ s.sauces[NO_SAUCE] = true; return; }
     if(x.startsWith("szósz: ")){ x.slice(7).split(" + ").forEach(n => { const k = SAUCES.find(k => k.toLowerCase() === n); if(k) s.sauces[k] = true; }); return; }
     if(it.cheese){ const c = it.cheese.find(c => c.n.toLowerCase() === x); if(c){ s.cheese = c.k; return; } }
-    const e = (it.extras||[]).find(e => e.n.toLowerCase() === x); if(e){ s.extras[e.k] = true; return; }
+    const e = (it.extras||[]).find(e => e.n.toLowerCase() === x || Object.values(e.nv||{}).some(n => n.toLowerCase() === x)); if(e){ s.extras[e.k] = true; return; }
     if(x.startsWith("„") && x.endsWith("”")){ s.note = x.slice(1, -1); return; }
     const h = HOT.indexOf(x); if(h > 0){ s.hot = h; return; }
     if(it.ingr && x.endsWith(" nélkül")) x.slice(0, -7).split(", ").forEach(n => { const g = it.ingr.find(g => g.toLowerCase() === n); if(g) s.without[g] = true; });
@@ -625,7 +626,7 @@ function opts(it, s){ const o = [];
   if(it.vars && it.nameVar === undefined && !it.flav){ const n = it.vars.find(x=>x.k===s.v).n; o.push(it.keep ? n : n.toLowerCase()); }
   if(it.sauce){ if(s.sauces[NO_SAUCE]) o.push("szósz nélkül"); else { const x = SAUCES.filter(k=>s.sauces[k]); if(x.length) o.push("szósz: " + x.join(" + ").toLowerCase()); } }
   if(it.cheese && s.cheese!=="none") o.push(it.cheese.find(c=>c.k===s.cheese).n.toLowerCase());
-  (it.extras||[]).forEach(e => { if(s.extras[e.k]) o.push(e.n.toLowerCase()); });
+  (it.extras||[]).forEach(e => { if(s.extras[e.k]) o.push(exN(e, s).toLowerCase()); });
   if(it.ingr){ const w = it.ingr.filter(x=>s.without[x]); if(w.length) o.push(w.map(x=>x.toLowerCase()).join(", ") + " nélkül"); }
   if(s.note && s.note.trim()) o.push("„" + s.note.trim().slice(0,80) + "”");
   if(s.hot) o.push(HOT[s.hot]);
@@ -826,7 +827,7 @@ function pultCfg(){ const Q = pultS(), it = MENU.find(m => m.id === Q.cur); if(!
   const want = [];
   if(it.sauce) [...SAUCES, NO_SAUCE].forEach(x => want.push(chip("pultSauce", x, !!s.sauces[x], x)));
   if(it.cheese) it.cheese.filter(c => c.k !== "none").forEach(c => want.push(chip("pultCheese", s.cheese === c.k ? "none" : c.k, s.cheese === c.k, c.n + pp(c.p))));
-  (it.extras || []).forEach(e => want.push(chip("pultExtra", e.k, !!s.extras[e.k], e.n + pp(e.p))));
+  (it.extras || []).forEach(e => want.push(chip("pultExtra", e.k, !!s.extras[e.k], exN(e, s) + pp(e.p))));
   if(it.hot) want.push(`<button class="pchip hot ${s.hot ? "on" : ""}" data-act="pultHot" aria-label="Csípősség: ${esc(HOT[s.hot])} – koppints: erősebb">${s.hot ? "🌶".repeat(s.hot) + " " + esc(HOT_SHORT[s.hot]) : "🌶 csíp?"}</button>`);
   if(want.length) h += row("Kér", want.join(""));
   if(it.ingr) h += row("Nélküle", it.ingr.map(x => chip("pultWo", x, !!s.without[x], x === "Vegyes vágott savanyúság" ? "Savanyúság" : x)).join(""));

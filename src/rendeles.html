@@ -69,6 +69,7 @@ h3 small{font-weight:500;color:var(--muted);font-size:13px}
 .chip.s-majo{background:#FFFCF0;border:2px solid #E6D7A6;color:#5E4E1E}.chip.s-majo.on{background:#F6EBC4;border-color:#B49A52;color:#3F3312}
 .chips.sm{gap:6px}.chips.sm .chip{padding:0 11px;min-height:40px;font-size:14px;gap:4px}.chips.sm .chip svg{width:20px;height:20px}
 .barvars{display:flex;gap:6px;flex:none}.barvars .pill:not(.on){color:var(--ink)}.barvars .pill{min-height:46px;padding:4px 12px;border-radius:12px}.barvars .pill b{font-size:15px}.barvars .pill span{font-size:12px}
+@media(max-width:379px){.bar:has(.barvars){gap:8px;padding-left:10px;padding-right:10px}.bar:has(.barvars) h1{font-size:20px}.barvars{gap:5px}.barvars .pill{padding:4px 8px}.barvars .pill b{font-size:14px}}
 .xrow{display:flex;gap:10px;align-items:flex-start}
 .chk{border:0;border-bottom:1px solid var(--line3);background:var(--card);display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:56px;font-size:16px;text-align:left;width:100%}
 .chk:last-child{border-bottom:0}
@@ -191,7 +192,7 @@ const MENU = [
   {id:"mh",cat:"Melegszendvics",name:"Húsos melegszendvics",sub:"friss, ropogósra sütve",price:950,kind:"sandwich",extras:SZ,hot:1},
   {id:"mg",cat:"Melegszendvics",name:"Gombás melegszendvics",sub:"friss, ropogósra sütve",price:900,kind:"sandwich",extras:SZ,hot:1},
   {id:"ms",cat:"Melegszendvics",name:"Sajtos melegszendvics",sub:"friss, ropogósra sütve",price:850,kind:"sandwich",extras:SZ,hot:1},
-  {id:"hb",cat:"Hamburger, hot dog, virsli",name:"Hamburger",sub:"sima vagy sajtos",kind:"burger",varTitle:"Fajta",vars:[{k:"sima",n:"Sima",p:1500},{k:"sajtos",n:"Sajtos",p:1700}],extras:[{k:"dhus",n:"Dupla hús",p:650}],ingr:["Ketchup","Mustár","Majonéz","Vegyes vágott savanyúság","Lila hagyma"],hot:1},
+  {id:"hb",cat:"Hamburger, hot dog, virsli",name:"Hamburger",sub:"sima vagy sajtos",kind:"burger",varTitle:"Fajta",vars:[{k:"sima",n:"Sima",p:1500},{k:"sajtos",n:"Sajtos",p:1700}],extras:[{k:"psajt",n:"Plusz sajt",nv:{sajtos:"Dupla sajt"},p:200},{k:"dhus",n:"Dupla hús",p:650}],ingr:["Ketchup","Mustár","Majonéz","Vegyes vágott savanyúság","Lila hagyma"],hot:1},
   {id:"hd",cat:"Hamburger, hot dog, virsli",name:"Hot dog",sub:"szósszal, kiegészítőkkel",price:1200,kind:"hotdog",sauce:1,extraTitle:"Éhes vagyok, extrával kérem",extras:[{k:"sajt",n:"Sajt",p:200},{k:"phagyma",n:"Pirított hagyma",p:100},{k:"dvirsli",n:"Dupla virsli",p:600}],hot:1},
   {id:"pv",cat:"Hamburger, hot dog, virsli",name:"Pár virsli",sub:"kenyérrel, mustárral",price:1400,kind:"hotdog",extras:[{k:"pvirsli",n:"Plusz 1 virsli",p:650}],hot:1},
   {id:"kv",cat:"Kávé",name:"Kávé",nameVar:"",sub:"fekete, tejes, cappuccino, forró csoki",kind:"cup",varTitle:"Milyet kérsz?",grid:2,vars:[{k:"f",n:"Kávé",p:350},{k:"tej",n:"Kávé tejjel",p:400},{k:"tsz",n:"Kávé tejszínnel",p:400},{k:"hab",n:"Kávé habbal",p:400},{k:"cap",n:"Cappuccino",p:400},{k:"fcs",n:"Forró csoki",p:400}]},
@@ -202,6 +203,7 @@ const MENU = [
 const HOT = ["Nem csípős","csípős","közepesen csípős","nagyon csípős"];          // így kerül a rendelésbe / bonra
 const HOT_SHORT = ["Nem csípős","Kicsit","Közepesen","Nagyon"];                  // gombfelirat
 const SAUCES = ["Ketchup","Mustár","Majonéz"], NO_SAUCE = "Szósz nélkül";
+const exN = (e, s) => (e.nv && e.nv[s.v]) || e.n;
 function newSel(it){ return {v: it.vars ? it.vars[0].k : null, f: it.flav ? it.flav[0].k : null, extras:{}, cheese:"none", sauces:{}, without:{}, note:"", hot:0}; }
 function unit(it, s){ let p = it.vars ? it.vars.find(x=>x.k===s.v).p : it.price;
   (it.extras||[]).forEach(e => { if(s.extras[e.k]) p += e.p; }); if(it.cheese) p += it.cheese.find(c=>c.k===s.cheese).p; return p; }
@@ -214,7 +216,7 @@ function selFromLine(it, name, o){ const s = newSel(it), lo = (o||[]).map(x => S
     if(x === "szósz nélkül"){ s.sauces[NO_SAUCE] = true; return; }
     if(x.startsWith("szósz: ")){ x.slice(7).split(" + ").forEach(n => { const k = SAUCES.find(k => k.toLowerCase() === n); if(k) s.sauces[k] = true; }); return; }
     if(it.cheese){ const c = it.cheese.find(c => c.n.toLowerCase() === x); if(c){ s.cheese = c.k; return; } }
-    const e = (it.extras||[]).find(e => e.n.toLowerCase() === x); if(e){ s.extras[e.k] = true; return; }
+    const e = (it.extras||[]).find(e => e.n.toLowerCase() === x || Object.values(e.nv||{}).some(n => n.toLowerCase() === x)); if(e){ s.extras[e.k] = true; return; }
     if(x.startsWith("„") && x.endsWith("”")){ s.note = x.slice(1, -1); return; }
     const h = HOT.indexOf(x); if(h > 0){ s.hot = h; return; }
     if(it.ingr && x.endsWith(" nélkül")) x.slice(0, -7).split(", ").forEach(n => { const g = it.ingr.find(g => g.toLowerCase() === n); if(g) s.without[g] = true; });
@@ -224,7 +226,7 @@ function opts(it, s){ const o = [];
   if(it.vars && it.nameVar === undefined && !it.flav){ const n = it.vars.find(x=>x.k===s.v).n; o.push(it.keep ? n : n.toLowerCase()); }
   if(it.sauce){ if(s.sauces[NO_SAUCE]) o.push("szósz nélkül"); else { const x = SAUCES.filter(k=>s.sauces[k]); if(x.length) o.push("szósz: " + x.join(" + ").toLowerCase()); } }
   if(it.cheese && s.cheese!=="none") o.push(it.cheese.find(c=>c.k===s.cheese).n.toLowerCase());
-  (it.extras||[]).forEach(e => { if(s.extras[e.k]) o.push(e.n.toLowerCase()); });
+  (it.extras||[]).forEach(e => { if(s.extras[e.k]) o.push(exN(e, s).toLowerCase()); });
   if(it.ingr){ const w = it.ingr.filter(x=>s.without[x]); if(w.length) o.push(w.map(x=>x.toLowerCase()).join(", ") + " nélkül"); }
   if(s.note && s.note.trim()) o.push("„" + s.note.trim().slice(0,80) + "”");
   if(s.hot) o.push(HOT[s.hot]);
@@ -323,9 +325,10 @@ const IMG_BIG = new Set(["mh", "mg", "ms", "hb", "hd", "pv", "kv"]); /* nagy fel
 /* Extrás fotók: www/img/<tétel>_<kulcs>[_<kulcs>].jpg (kulcsok ábécérendben, pl. mh_lhagyma.jpg, mh_lhagyma_psajt.jpg, hb_dhus_sajtos.jpg) – a listát a build.py tölti ki a mappából */
 const IMG_X = /*@kepek*/["kv_hab", "kv_tej", "kv_tsz"]/*@kepek-vége*/;
 /* a választáshoz illő fotó: ami a legtöbb kiválasztott extrát mutatja (egyezésnél az utoljára koppintott); ha nincs ilyen fotó, az alapkép */
-function pickImg(it, s){ const on = (it.vars && !it.flav && s.v !== it.vars[0].k ? [s.v] : []).concat((it.extras||[]).filter(e => s.extras[e.k]).map(e => e.k));
+function pickImg(it, s){ const on = (it.vars && !it.flav && s.v !== it.vars[0].k ? [s.v] : []).concat((it.extras||[]).filter(e => s.extras[e.k]).map(e => e.k)); let last = S.lastX;
+  if(it.id === "hb" && s.v === "sima" && s.extras.psajt){ on[on.indexOf("psajt")] = "sajtos"; if(last === "psajt") last = "sajtos"; } /* sima + plusz sajt = ugyanaz a kép, mint a sajtosé; sajtos + plusz sajt = dupla sajtos: hb_psajt_sajtos */
   let best = null, bp = 0; IMG_X.forEach(f => { const [id, ...ks] = f.split("_"); if(id !== it.id || !ks.length || !ks.every(k => on.includes(k))) return;
-    const pt = ks.length * 2 + (ks.includes(S.lastX) ? 1 : 0); if(pt > bp){ best = f; bp = pt; } });
+    const pt = ks.length * 2 + (ks.includes(last) ? 1 : 0); if(pt > bp){ best = f; bp = pt; } });
   return best ? "img/" + best + ".jpg" : IMG[it.id]; }
 /* termékfotó cseréje: extra felvételekor az új kép jobbról úszik be, levételkor balról vissza; addig a régi marad, amíg az új be nem töltött */
 function imgSync(){ if(S.screen !== "item" || !IMG_BIG.has(S.cur)) return; const id = S.cur, it = MENU.find(i => i.id === id), want = pickImg(it, S.sel); if(want === S.imgSrc) return;
@@ -395,7 +398,7 @@ function itemView(){
     ${it.cheese ? `<section class="col"><h3>Sajt</h3><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${it.cheese.map(c=>`<button class="pill ${s.cheese===c.k?"on":""}" aria-pressed="${s.cheese===c.k}" data-act="cheese" data-k="${c.k}"><b>${c.n}</b><span>${c.p?"+"+ft(c.p):"–"}</span></button>`).join("")}</div></section>` : ""}
     ${it.ingr ? `<section class="col"><h3>Összetevők <small>· koppints arra, amit nem kérsz bele</small></h3><div class="chips sm">${it.ingr.map(n=>`<button class="chip ${s.without[n]?"no":"inc"}" aria-pressed="${!!s.without[n]}" data-act="without" data-k="${esc(n)}">${esc(n)}${s.without[n]?" nélkül":""}</button>`).join("")}</div></section>` : ""}
     ${it.hot && !hotSide ? `<section class="row" style="justify-content:space-between;align-items:center;gap:12px"><h3 style="margin:0">Csípősség <small>· koppints többször</small></h3>${hotBtn}</section>` : ""}
-    ${it.extras && it.extras.length ? (xChips ? `<section class="col"><div class="row" style="align-items:flex-end;gap:10px"><h3 style="flex:1;margin:0">${esc(it.extraTitle || "Kiegészítők")} <small>· nem kötelező</small></h3>${it.hot ? `<div class="col" style="flex:none;align-items:center;gap:4px"><small style="font-size:12px;font-weight:700;color:var(--muted)">Csípősség</small>${hotBtn}</div>` : ""}</div><div class="chips sm">${it.extras.map(e=>`<button class="chip ${s.extras[e.k]?"on":""}" aria-pressed="${!!s.extras[e.k]}" data-act="extra" data-k="${e.k}">${s.extras[e.k]?CHECK("currentColor"):""}${esc(e.n)} <span style="font-weight:500;color:var(--muted)">+${e.p}</span></button>`).join("")}</div></section>` : `<section class="xrow"><div class="col" style="flex:1;min-width:0"><h3>${esc(it.extraTitle || "Kiegészítők")} <small>· nem kötelező</small></h3><div class="card" style="overflow:hidden">${it.extras.map(e=>`<button class="chk ${s.extras[e.k]?"on":""}" aria-pressed="${!!s.extras[e.k]}" data-act="extra" data-k="${e.k}"><span class="box">${s.extras[e.k]?CHECK("#fff"):""}</span><span style="flex:1">${esc(e.n)}</span><span style="color:var(--muted);font-size:15px">+${ft(e.p)}</span></button>`).join("")}</div></div>${hotSide ? `<div class="col" style="flex:none;align-items:center"><h3>Csípősség</h3>${hotBtn}</div>` : ""}</section>`) : ""}
+    ${it.extras && it.extras.length ? (xChips ? `<section class="col"><div class="row" style="align-items:flex-end;gap:10px"><h3 style="flex:1;margin:0">${esc(it.extraTitle || "Kiegészítők")} <small>· nem kötelező</small></h3>${it.hot ? `<div class="col" style="flex:none;align-items:center;gap:4px"><small style="font-size:12px;font-weight:700;color:var(--muted)">Csípősség</small>${hotBtn}</div>` : ""}</div><div class="chips sm">${it.extras.map(e=>`<button class="chip ${s.extras[e.k]?"on":""}" aria-pressed="${!!s.extras[e.k]}" data-act="extra" data-k="${e.k}">${s.extras[e.k]?CHECK("currentColor"):""}${esc(exN(e, s))} <span style="font-weight:500;color:var(--muted)">+${e.p}</span></button>`).join("")}</div></section>` : `<section class="xrow"><div class="col" style="flex:1;min-width:0"><h3>${esc(it.extraTitle || "Kiegészítők")} <small>· nem kötelező</small></h3><div class="card" style="overflow:hidden">${it.extras.map(e=>`<button class="chk ${s.extras[e.k]?"on":""}" aria-pressed="${!!s.extras[e.k]}" data-act="extra" data-k="${e.k}"><span class="box">${s.extras[e.k]?CHECK("#fff"):""}</span><span style="flex:1">${esc(exN(e, s))}</span><span style="color:var(--muted);font-size:15px">+${ft(e.p)}</span></button>`).join("")}</div></div>${hotSide ? `<div class="col" style="flex:none;align-items:center"><h3>Csípősség</h3>${hotBtn}</div>` : ""}</section>`) : ""}
     ${it.ingr ? `<section class="col"><label class="field">Megjegyzés az összetevőkkel kapcsolatban (nem kötelező)<textarea id="note" rows="2" maxlength="80" data-f="note" placeholder="pl. kevés mustárral">${esc(s.note)}</textarea></label></section>` : ""}
     <section class="card row" style="justify-content:space-between;padding:10px 12px 10px 16px"><span style="font-size:16px;font-weight:600">Darab</span><div class="qty"><button class="qb" data-act="qty" data-d="-1" aria-label="Kevesebb">−</button><b style="font-size:20px;min-width:20px;text-align:center">${S.qty}</b><button class="qb p" data-act="qty" data-d="1" aria-label="Több">+</button></div></section>
   </main>
