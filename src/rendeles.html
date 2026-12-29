@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0E6646">
+<meta name="theme-color" content="#7C1D1D">
 <meta name="color-scheme" content="light dark">
 <script>(function(){ var t = "auto"; try{ t = localStorage.getItem("pb.theme") || "auto"; }catch(e){}
-  var d = t === "dark" || (t === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); document.documentElement.setAttribute("data-theme", d ? "dark" : "light"); })();</script>
+  var d = t === "dark" || (t === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); document.documentElement.setAttribute("data-theme", d ? "dark" : "light"); if(d) document.querySelector("meta[name=theme-color]").content = "#5E1414"; })();</script>
 <title>Piac Büfé – online rendelés</title>
 <meta name="description" content="Rendelj előre a ceglédi Piac Büfétől: melegszendvics, hamburger, hot dog, kávé, tea, üdítő.">
 <link rel="icon" href="icon-192.png">
@@ -248,7 +248,8 @@ const THEME_ICO = {
   dark:'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'};
 function themePref(){ try{ const t = localStorage.getItem("pb.theme"); return THEME_TXT[t] ? t : "auto"; }catch(e){ return "auto"; } }
 function applyTheme(){ const t = themePref(), d = t === "dark" || (t === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.setAttribute("data-theme", d ? "dark" : "light"); }
+  document.documentElement.setAttribute("data-theme", d ? "dark" : "light");
+  document.querySelector("meta[name=theme-color]").content = d ? "#5E1414" : "#7C1D1D"; } /* a böngésző felső sávja = a fejléc színe (--burg) */
 try{ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyTheme(); }); }catch(e){}
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ft = n => n.toLocaleString("hu-HU") + " Ft";
