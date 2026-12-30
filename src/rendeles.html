@@ -59,6 +59,7 @@ h3 small{font-weight:500;color:var(--muted);font-size:13px}
 .pill{border:1px solid var(--line2);background:var(--card);border-radius:14px;padding:10px 12px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
 .pill.on{border:2px solid var(--green);background:var(--tint);color:var(--green2)}
 .pill b{font-size:15px}.pill span{font-size:12px}
+.pill.fl{position:relative;padding:8px 6px;gap:6px}.pill.fl.on{padding:7px 5px}.pill.fl img{display:block;width:100%;height:48px;object-fit:cover;border-radius:9px}.pill.fl b{font-size:13px;line-height:1.2}.pill.fl .tick{position:absolute;top:-8px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center}
 .chip{border:1px solid var(--line2);background:var(--card);border-radius:999px;padding:0 16px;min-height:44px;font-size:15px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
 .chip.on{border:2px solid var(--green);background:var(--tint);color:var(--green2)}
 .chip.no{background:var(--noBg);color:var(--noInk);border:1px dashed var(--box);text-decoration:line-through}
@@ -197,7 +198,7 @@ const MENU = [
   {id:"pv",cat:"Hamburger, hot dog, virsli",name:"Pár virsli",sub:"kenyérrel, mustárral",price:1400,kind:"hotdog",extras:[{k:"pvirsli",n:"Plusz 1 virsli",p:650}],hot:1},
   {id:"kv",cat:"Kávé",name:"Kávé",nameVar:"",sub:"fekete, tejes, cappuccino, forró csoki",kind:"cup",varTitle:"Milyet kérsz?",grid:2,vars:[{k:"f",n:"Kávé",p:350},{k:"tej",n:"Kávé tejjel",p:400},{k:"tsz",n:"Kávé tejszínnel",p:400},{k:"hab",n:"Kávé habbal",p:400},{k:"cap",n:"Cappuccino",p:400},{k:"fcs",n:"Forró csoki",p:400}]},
   {id:"tea",cat:"Tea, üdítő, víz",name:"Tea",sub:"2 dl · 3 dl · 0,5 l · 1 l · 1,5 l",kind:"cup",varTitle:"Kiszerelés",vars:[{k:"2dl",n:"2 dl",p:150},{k:"3dl",n:"3 dl",p:200},{k:"05",n:"0,5 l",p:300},{k:"1",n:"1 l",p:600},{k:"15",n:"1,5 l",p:900}]},
-  {id:"ud",cat:"Tea, üdítő, víz",name:"Üdítő",sub:"2 dl · 3 dl · 0,5 l palack",kind:"bottle",varTitle:"Méret",vars:[{k:"2dl",n:"2 dl",p:300},{k:"3dl",n:"3 dl",p:450},{k:"05",n:"0,5 l palack",p:650}],flavTitle:"Fajta",flav:[{k:"cc",n:"Coca-Cola"},{k:"ccz",n:"Coca-Cola Zero"},{k:"fa",n:"Fanta"}],note:"0,5 l palack: 600 Ft + 50 Ft palack"},
+  {id:"ud",cat:"Tea, üdítő, víz",name:"Üdítő",sub:"2 dl · 3 dl · 0,5 l palack",kind:"bottle",varTitle:"Méret",vars:[{k:"2dl",n:"2 dl",p:300},{k:"3dl",n:"3 dl",p:450},{k:"05",n:"0,5 l palack",p:650}],flavTitle:"Fajta",flav:[{k:"cc",n:"Coca-Cola"},{k:"ccz",n:"Coca-Cola Zero",s:"Cola Zero"},{k:"fa",n:"Fanta"}],note:"0,5 l palack: 600 Ft + 50 Ft palack"},
   {id:"av",cat:"Tea, üdítő, víz",name:"Ásványvíz 0,5 l",sub:"300 Ft + 50 Ft palack",kind:"bottle",varTitle:"Melyiket kéred?",grid:2,vars:[{k:"sz",n:"Szénsavas",p:350},{k:"sm",n:"Szénsavmentes",p:350}],note:"300 Ft + 50 Ft palack"}
 ];
 const HOT = ["Nem csípős","csípős","közepesen csípős","nagyon csípős"];          // így kerül a rendelésbe / bonra
@@ -324,6 +325,11 @@ const IMG = {mh: "img/mh.jpg", mg: "img/mg.jpg", ms: "img/ms.jpg", hb: "img/hb.j
 const IMG_BIG = new Set(["mh", "mg", "ms", "hb", "hd", "pv", "kv"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
 /* Extrás fotók: www/img/<tétel>_<kulcs>[_<kulcs>].jpg (kulcsok ábécérendben, pl. mh_lhagyma.jpg, mh_lhagyma_psajt.jpg, hb_dhus_sajtos.jpg) – a listát a build.py tölti ki a mappából */
 const IMG_X = /*@kepek*/["kv_hab", "kv_tej", "kv_tsz"]/*@kepek-vége*/;
+/* Címkefotók a fajtaválasztó gombokra: www/img/cimke-<tétel>-<kulcs>.jpg (pl. cimke-ud-cc.jpg) – a listát a build.py tölti ki; amelyikhez nincs kép, ott marad a szöveges gomb */
+const IMG_F = /*@cimkek*/[]/*@cimkek-vége*/;
+function flavBtn(it, f, on){ const k = it.id + "-" + f.k, at = `aria-pressed="${on}" data-act="flav" data-k="${f.k}"`;
+  if(!IMG_F.includes(k)) return `<button class="pill ${on?"on":""}" ${at}><b>${on?CHECK("currentColor"):""}${esc(f.n)}</b></button>`;
+  return `<button class="pill fl ${on?"on":""}" ${at} aria-label="${esc(f.n)}">${on?`<span class="tick">${CHECK("#fff")}</span>`:""}<img src="img/cimke-${k}.jpg" alt="" onerror="this.remove()"><b>${esc(f.s || f.n)}</b></button>`; }
 /* a választáshoz illő fotó: ami a legtöbb kiválasztott extrát mutatja (egyezésnél az utoljára koppintott); ha nincs ilyen fotó, az alapkép */
 function pickImg(it, s){ const on = (it.vars && !it.flav && s.v !== it.vars[0].k ? [s.v] : []).concat((it.extras||[]).filter(e => s.extras[e.k]).map(e => e.k)); let last = S.lastX;
   if(it.id === "hb" && s.v === "sima" && s.extras.psajt){ on[on.indexOf("psajt")] = "sajtos"; if(last === "psajt") last = "sajtos"; } /* sima + plusz sajt = ugyanaz a kép, mint a sajtosé; sajtos + plusz sajt = dupla sajtos: hb_psajt_sajtos */
@@ -393,7 +399,7 @@ function itemView(){
   ${IMG_BIG.has(it.id) ? `<div class="pimg" id="pimg"><img src="${S.imgSrc || (S.imgSrc = pickImg(it, s))}" alt="${esc(it.name)}"></div>` : ""}
   <main class="body">
     ${it.vars && !barVars ? `<section class="col"><h3>${esc(it.varTitle)} <small>· válassz egyet</small></h3><div class="grid" style="grid-template-columns:repeat(${it.grid||3},minmax(0,1fr))">${it.vars.map(v=>`<button class="pill ${s.v===v.k?"on":""}" aria-pressed="${s.v===v.k}" data-act="var" data-k="${v.k}"><b>${s.v===v.k?CHECK("currentColor"):""}${esc(v.n)}</b><span>${ft(v.p)}</span></button>`).join("")}</div>${it.note?`<div style="font-size:13px;color:var(--muted)">${esc(it.note)}</div>`:""}</section>` : ""}
-    ${it.flav ? `<section class="col"><h3>${esc(it.flavTitle || "Fajta")} <small>· válassz egyet</small></h3><div class="grid" style="grid-template-columns:repeat(${it.flav.length > 3 ? 2 : it.flav.length},minmax(0,1fr))">${it.flav.map(f=>`<button class="pill ${s.f===f.k?"on":""}" aria-pressed="${s.f===f.k}" data-act="flav" data-k="${f.k}"><b>${s.f===f.k?CHECK("currentColor"):""}${esc(f.n)}</b></button>`).join("")}</div></section>` : ""}
+    ${it.flav ? `<section class="col"><h3>${esc(it.flavTitle || "Fajta")} <small>· válassz egyet</small></h3><div class="grid" style="grid-template-columns:repeat(${it.flav.length > 3 ? 2 : it.flav.length},minmax(0,1fr))">${it.flav.map(f=>flavBtn(it, f, s.f===f.k)).join("")}</div></section>` : ""}
     ${it.sauce ? `<section id="sec-sauce" class="col ${S.err.sauce&&sauceMiss?"need shake":""}"><h3>Mivel kéred? <span class="req">kötelező</span> <small>· akár több is</small></h3><div class="chips sm">${[...SAUCES, NO_SAUCE].map(n=>`<button class="chip ${SAUCE_CLS[n]||""} ${s.sauces[n]?"on":""}" aria-pressed="${!!s.sauces[n]}" data-act="sauce" data-k="${n}">${s.sauces[n]?CHECK("currentColor"):""}${n}</button>`).join("")}</div>${sauceMiss && S.err.sauce?`<div class="hint">⚠ Válassz legalább egy szószt.</div>`:""}</section>` : ""}
     ${it.cheese ? `<section class="col"><h3>Sajt</h3><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${it.cheese.map(c=>`<button class="pill ${s.cheese===c.k?"on":""}" aria-pressed="${s.cheese===c.k}" data-act="cheese" data-k="${c.k}"><b>${c.n}</b><span>${c.p?"+"+ft(c.p):"–"}</span></button>`).join("")}</div></section>` : ""}
     ${it.ingr ? `<section class="col"><h3>Összetevők <small>· koppints arra, amit nem kérsz bele</small></h3><div class="chips sm">${it.ingr.map(n=>`<button class="chip ${s.without[n]?"no":"inc"}" aria-pressed="${!!s.without[n]}" data-act="without" data-k="${esc(n)}">${esc(n)}${s.without[n]?" nélkül":""}</button>`).join("")}</div></section>` : ""}

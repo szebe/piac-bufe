@@ -98,6 +98,7 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
 - **Italok:**
   - Ásványvíz: szénsavas / szénsavmentes, „300 Ft + 50 Ft palack”.
   - Üdítő (2026-12-06): **méret** (2 dl 300 / 3 dl 450 / 0,5 l palack 650 – „600 Ft + 50 Ft palack”) + **fajta** (Coca-Cola, Coca-Cola Zero, Fanta). Menüben `flav`/`flavTitle` (második, egyválasztós sor, `sel.f`); a tétel neve `itemName()`: „Fanta 3 dl”. Pulton és a vásárlói oldalon is két sor.
+  - **Üdítő címkefotók a rendelőoldalon (2026-12-31, még nincs kiadva, ág: `udito-cimkek`):** a Fajta gombokon címkefotó + kis név, pipa a sarokban (`flavBtn`). Kép: `www/img/cimke-<tétel>-<kulcs>.jpg` (`cimke-ud-cc.jpg`, `cimke-ud-ccz.jpg`, `cimke-ud-fa.jpg`; 2:1 arány, kb. 480×240), a listát a `build.py` tölti ki (`IMG_F`). Amíg nincs kép, a szöveges gomb marad. Rövid név a menüben: `flav[].s` („Cola Zero”); a tétel és a bon neve változatlan. **A három kép még hiányzik** – Tamás saját fotója vagy szabad felhasználású kép kell. A pulton marad a szöveges gomb. Teszt: `test/t104.js`.
   - Tea: 2 dl 150 · 3 dl 200 · 0,5 l 300 · 1 l 600 · 1,5 l 900.
 - **Pultos rendelés + konyhai bon (`konyhai-bon` ág):**
   - Nyomtató: **Equip 351004**, Wi-Fi, ESC/POS, 80 mm. Az app a tabletről nyers TCP-n küldi (alapból 9100-as port), ehhez kell a natív `BonPrinter` bővítmény → csak androidos appból nyomtat, böngészőből nem.

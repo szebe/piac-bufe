@@ -16,6 +16,12 @@ xs = sorted(x.stem for x in (root / "www/img").glob("*_*.jpg"))
 n, k = re.subn(r"/\*@kepek\*/.*?/\*@kepek-vége\*/", lambda m: "/*@kepek*/" + json.dumps(xs) + "/*@kepek-vége*/", t, flags=re.S)
 if k != 1: raise SystemExit("src/rendeles.html: hiányzik a /*@kepek*/ … /*@kepek-vége*/ jelölés")
 if n != t: f.write_text(n, encoding="utf-8"); print("extrás fotók:", ", ".join(xs) or "nincs")
+# címkefotók listája (www/img/cimke-<tétel>-<kulcs>.jpg) → src/rendeles.html IMG_F
+t = f.read_text(encoding="utf-8")
+cs = sorted(x.stem[len("cimke-"):] for x in (root / "www/img").glob("cimke-*.jpg"))
+n, k = re.subn(r"/\*@cimkek\*/.*?/\*@cimkek-vége\*/", lambda m: "/*@cimkek*/" + json.dumps(cs) + "/*@cimkek-vége*/", t, flags=re.S)
+if k != 1: raise SystemExit("src/rendeles.html: hiányzik a /*@cimkek*/ … /*@cimkek-vége*/ jelölés")
+if n != t: f.write_text(n, encoding="utf-8"); print("címkefotók:", ", ".join(cs) or "nincs")
 src = (root / "src/app.html").read_text(encoding="utf-8")
 ver = hashlib.sha1(src.encode()).hexdigest()[:10]
 import datetime
