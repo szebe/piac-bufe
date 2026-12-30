@@ -321,12 +321,12 @@ function go(screen){
   S.screen = screen; render(); window.scrollTo(0,0); }
 window.addEventListener("popstate", () => { if(S.screen !== "menu"){ S.screen = "menu"; S.err = {}; render(); window.scrollTo(0,0); } });
 
-const IMG = {mh: "img/mh.jpg", mg: "img/mg.jpg", ms: "img/ms.jpg", hb: "img/hb.jpg", hd: "img/hd.jpg", pv: "img/pv.jpg", kv: "img/kv.jpg"}, IMG_K = {mh: "img/mh-k.jpg", mg: "img/mg-k.jpg", ms: "img/ms-k.jpg", hb: "img/hb-k.jpg", hd: "img/hd-k.jpg", pv: "img/pv-k.jpg", kv: "img/kv-k.jpg"}; /* IMG_K: közelebbi, kicsi kivágás az étlap listájához (ha nincs, az IMG megy) */ /* termékfotók – a többinél ikon, amíg nincs fotó */
-const IMG_BIG = new Set(["mh", "mg", "ms", "hb", "hd", "pv", "kv"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
+const IMG = {mh: "img/mh.jpg", mg: "img/mg.jpg", ms: "img/ms.jpg", hb: "img/hb.jpg", hd: "img/hd.jpg", pv: "img/pv.jpg", kv: "img/kv.jpg", ud: "img/ud.jpg"}, IMG_K = {mh: "img/mh-k.jpg", mg: "img/mg-k.jpg", ms: "img/ms-k.jpg", hb: "img/hb-k.jpg", hd: "img/hd-k.jpg", pv: "img/pv-k.jpg", kv: "img/kv-k.jpg", ud: "img/ud-k.jpg"}; /* IMG_K: közelebbi, kicsi kivágás az étlap listájához (ha nincs, az IMG megy) */ /* termékfotók – a többinél ikon, amíg nincs fotó */
+const IMG_BIG = new Set(["mh", "mg", "ms", "hb", "hd", "pv", "kv", "ud"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
 /* Extrás fotók: www/img/<tétel>_<kulcs>[_<kulcs>].jpg (kulcsok ábécérendben, pl. mh_lhagyma.jpg, mh_lhagyma_psajt.jpg, hb_dhus_sajtos.jpg) – a listát a build.py tölti ki a mappából */
 const IMG_X = /*@kepek*/["kv_hab", "kv_tej", "kv_tsz"]/*@kepek-vége*/;
 /* Címkefotók a fajtaválasztó gombokra: www/img/cimke-<tétel>-<kulcs>.jpg (pl. cimke-ud-cc.jpg) – a listát a build.py tölti ki; amelyikhez nincs kép, ott marad a szöveges gomb */
-const IMG_F = /*@cimkek*/[]/*@cimkek-vége*/;
+const IMG_F = /*@cimkek*/["ud-cc", "ud-ccz", "ud-fa"]/*@cimkek-vége*/;
 function flavBtn(it, f, on){ const k = it.id + "-" + f.k, at = `aria-pressed="${on}" data-act="flav" data-k="${f.k}"`;
   if(!IMG_F.includes(k)) return `<button class="pill ${on?"on":""}" ${at}><b>${on?CHECK("currentColor"):""}${esc(f.n)}</b></button>`;
   return `<button class="pill fl ${on?"on":""}" ${at} aria-label="${esc(f.n)}">${on?`<span class="tick">${CHECK("#fff")}</span>`:""}<img src="img/cimke-${k}.jpg" alt="" onerror="this.remove()"><b>${esc(f.s || f.n)}</b></button>`; }
