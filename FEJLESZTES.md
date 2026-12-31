@@ -96,7 +96,7 @@ Megrendelő: Szebeni Tamás (Szebe Kft., Cegléd, Piac Büfé). A kommunikáció
   - QR: `PIACBUFE:<telefonszám>`, beolvasás a tableten.
   - Átvételkor 10 különböző köszönőüzenet jelenik meg.
 - **Italok:**
-  - Ásványvíz: szénsavas / szénsavmentes, „300 Ft + 50 Ft palack”.
+  - Ásványvíz: szénsavas / szénsavmentes, „300 Ft + 50 Ft palack”. Fotó (2026-12-31, még nincs kiadva, ág: `asvanyviz-kep`): `av.jpg` (1080×720, szénsavas + szénsavmentes Mizse) és listakép `av-k.jpg`.
   - Üdítő (2026-12-06): **méret** (2 dl 300 / 3 dl 450 / 0,5 l palack 650 – „600 Ft + 50 Ft palack”) + **fajta** (Coca-Cola, Coca-Cola Zero, Fanta). Menüben `flav`/`flavTitle` (második, egyválasztós sor, `sel.f`); a tétel neve `itemName()`: „Fanta 3 dl”. Pulton és a vásárlói oldalon is két sor.
   - **Üdítő címkefotók és főkép a rendelőoldalon (kiadva 2026-12-31):** a Fajta gombokon címkefotó + kis név, pipa a sarokban (`flavBtn`). Kép: `www/img/cimke-<tétel>-<kulcs>.jpg` (`cimke-ud-cc.jpg`, `cimke-ud-ccz.jpg`, `cimke-ud-fa.jpg`; 2:1 arány, kb. 480×240), a listát a `build.py` tölti ki (`IMG_F`). Amíg nincs kép, a szöveges gomb marad. Rövid név a menüben: `flav[].s` („Cola Zero”); a tétel és a bon neve változatlan. Üdítő főkép: `ud.jpg` (1080×720, a három palack egymás mellett) és listakép `ud-k.jpg`. A képeket Tamás adta, közlése szerint van rá engedélye (2026-12-31). A pulton marad a szöveges gomb. Teszt: `test/t104.js`.
   - Tea: 2 dl 150 · 3 dl 200 · 0,5 l 300 · 1 l 600 · 1,5 l 900. **Tea fotó (2026-12-31, még nincs kiadva, ág: `tea-kep`):** `tea.jpg` (1080×720) és listakép `tea-k.jpg`, Tamás saját (ChatGPT-vel készült) képe.

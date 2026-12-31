@@ -321,8 +321,8 @@ function go(screen){
   S.screen = screen; render(); window.scrollTo(0,0); }
 window.addEventListener("popstate", () => { if(S.screen !== "menu"){ S.screen = "menu"; S.err = {}; render(); window.scrollTo(0,0); } });
 
-const IMG = {mh: "img/mh.jpg", mg: "img/mg.jpg", ms: "img/ms.jpg", hb: "img/hb.jpg", hd: "img/hd.jpg", pv: "img/pv.jpg", kv: "img/kv.jpg", ud: "img/ud.jpg", tea: "img/tea.jpg"}, IMG_K = {mh: "img/mh-k.jpg", mg: "img/mg-k.jpg", ms: "img/ms-k.jpg", hb: "img/hb-k.jpg", hd: "img/hd-k.jpg", pv: "img/pv-k.jpg", kv: "img/kv-k.jpg", ud: "img/ud-k.jpg", tea: "img/tea-k.jpg"}; /* IMG_K: közelebbi, kicsi kivágás az étlap listájához (ha nincs, az IMG megy) */ /* termékfotók – a többinél ikon, amíg nincs fotó */
-const IMG_BIG = new Set(["mh", "mg", "ms", "hb", "hd", "pv", "kv", "ud", "tea"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
+const IMG = {mh: "img/mh.jpg", mg: "img/mg.jpg", ms: "img/ms.jpg", hb: "img/hb.jpg", hd: "img/hd.jpg", pv: "img/pv.jpg", kv: "img/kv.jpg", ud: "img/ud.jpg", tea: "img/tea.jpg", av: "img/av.jpg"}, IMG_K = {mh: "img/mh-k.jpg", mg: "img/mg-k.jpg", ms: "img/ms-k.jpg", hb: "img/hb-k.jpg", hd: "img/hd-k.jpg", pv: "img/pv-k.jpg", kv: "img/kv-k.jpg", ud: "img/ud-k.jpg", tea: "img/tea-k.jpg", av: "img/av-k.jpg"}; /* IMG_K: közelebbi, kicsi kivágás az étlap listájához (ha nincs, az IMG megy) */ /* termékfotók – a többinél ikon, amíg nincs fotó */
+const IMG_BIG = new Set(["mh", "mg", "ms", "hb", "hd", "pv", "kv", "ud", "tea", "av"]); /* nagy felbontású fotó → a termékoldal tetején is megjelenik */
 /* Extrás fotók: www/img/<tétel>_<kulcs>[_<kulcs>].jpg (kulcsok ábécérendben, pl. mh_lhagyma.jpg, mh_lhagyma_psajt.jpg, hb_dhus_sajtos.jpg) – a listát a build.py tölti ki a mappából */
 const IMG_X = /*@kepek*/["kv_hab", "kv_tej", "kv_tsz"]/*@kepek-vége*/;
 /* Címkefotók a fajtaválasztó gombokra: www/img/cimke-<tétel>-<kulcs>.jpg (pl. cimke-ud-cc.jpg) – a listát a build.py tölti ki; amelyikhez nincs kép, ott marad a szöveges gomb */
