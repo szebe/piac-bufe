@@ -55,6 +55,9 @@ async function signUp(email, password){ const r = await fetch(`${AUTH}/identityt
   ok((await mkOrder("w_ref1", Object.assign({}, order, {at: Date.now(), loyal: true, ref: "4827"}))).status === 200, "rules: web order with referrer card number allowed");
   ok((await mkOrder("w_ref2", Object.assign({}, order, {at: Date.now(), loyal: true, ref: "+36701112222"}))).status === 200, "rules: web order with referrer phone allowed");
   ok((await mkOrder("w_ref3", Object.assign({}, order, {at: Date.now(), loyal: true, ref: "hello world"}))).status === 403, "rules: web order with malformed referrer denied");
+  ok((await mkOrder("w_pre1", Object.assign({}, order, {at: Date.now(), pre: true, forDate: "2027-01-04", cc: "4821", when: "7:30"}))).status === 200, "rules: preorder (pre, forDate, cc) allowed");
+  ok((await mkOrder("w_pre2", Object.assign({}, order, {at: Date.now(), pre: true, forDate: "holnap", cc: "4821"}))).status === 403, "rules: malformed forDate denied");
+  ok((await mkOrder("w_pre3", Object.assign({}, order, {at: Date.now(), pre: true, forDate: "2027-01-04", cc: "12"}))).status === 403, "rules: malformed confirm code denied");
   ok((await fetch(docUrl("weborders"))).status === 403, "rules: anonymous cannot list web orders");
   const patchAnon = (id, fields, mask) => fetch(docUrl("weborders/" + id) + "?" + mask.map(m => "updateMask.fieldPaths=" + m).join("&"), {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({fields: toFs(fields).mapValue.fields})});
   await mkOrder("w_c1", order); await mkOrder("w_c2", order);

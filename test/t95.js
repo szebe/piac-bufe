@@ -30,9 +30,9 @@ await c.goto('file://'+__dirname+'/_mr95.html'); await c.waitForTimeout(500);
 const st = hrs => c.evaluate(hrs => { S.pub = {live: true, hours: hrs}; render(); return openState(); }, hrs);
 let o = await st({}); ok(o.ok === true, 'péntek 8:05, alap idő: rendelhető');
 ok(/Cegléd • 6:00–11:00/.test(await c.textContent('header')), 'fejléc: Cegléd • 6:00–11:00');
-o = await st({5: {on: true, from: '09:00', last: '10:50', to: '11:00'}}); ok(!o.ok && /Ma 9:00-tól/.test(o.msg), 'péntek 9:00-tól: még nem lehet (' + o.msg + ')');
-o = await st({5: {on: true, from: '06:00', last: '08:00', to: '08:30'}, 6: {on: true, from: '07:00', last: '12:30', to: '13:00'}}); ok(!o.ok && /holnap 7:00-tól/.test(o.msg), 'péntek rendelés vége 8:00 → holnap 7:00-tól (' + o.msg + ')');
-o = await st({5: {on: false}, 6: {on: false}, 0: {on: false}}); ok(!o.ok && /hétfőn 6:00-tól/.test(o.msg), 'péntek–vasárnap zárva → hétfőn 6:00-tól (' + o.msg + ')');
+o = await st({5: {on: true, from: '09:00', last: '10:50', to: '11:00'}}); ok(o.ok && o.pre && o.key === '2026-10-30' && o.from === '09:00', 'péntek 9:00-tól: nyitás előtt előrendelés mára (' + o.msg + ')');
+o = await st({5: {on: true, from: '06:00', last: '08:00', to: '08:30'}, 6: {on: true, from: '07:00', last: '12:30', to: '13:00'}}); ok(o.ok && o.pre && o.key === '2026-10-31' && o.from === '07:00', 'péntek rendelés vége 8:00 → előrendelés holnapra 7:00-tól (' + o.msg + ')');
+o = await st({5: {on: false}, 6: {on: false}, 0: {on: false}}); ok(o.ok && o.pre && o.key === '2026-11-02', 'péntek–vasárnap zárva → előrendelés hétfőre (' + o.msg + ')');
 ok(/ma zárva/.test(await c.textContent('header')), 'fejléc: ma zárva');
 // átvételi idő ellenőrzés a nap záró ideje szerint
 await c.evaluate(() => { S.pub = {live: true, hours: {5: {on: true, from: '06:00', last: '10:50', to: '09:30'}}}; render(); });

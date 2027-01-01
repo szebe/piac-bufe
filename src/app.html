@@ -488,6 +488,10 @@ body.wide #app{max-width:1400px}
 .tchip.ok{opacity:.6;text-decoration:line-through}
 .tdadd{width:100%;border-style:dashed}
 .todocard{border:2px solid var(--accent)}
+.prepanel{border:2px solid #3B3B8F}
+.preli{border-left:5px solid var(--danger);padding:8px 10px;display:flex;flex-direction:column;gap:5px;background:var(--surface);border-radius:0}
+.preli.ok{border-left-color:var(--accent)}
+.pretime{font-size:1.15rem}
 .wbno{font-size:1.7rem;font-weight:900;line-height:1}
 .wbeat{font-size:.8rem;font-weight:900;letter-spacing:.4px;text-transform:uppercase;padding:3px 9px;border-radius:7px;background:var(--fg);color:var(--surface)}
 .wbeat.h{background:#DDEAF2;color:#123E5C}
@@ -672,6 +676,7 @@ function bonBytes(o, opt){ opt = opt || {};
     k.center(1).bold(1).line("KONYHAI BON – NEM NYUGTA").bold(0).sep("=");
     if(o.parent) k.big(2).bold(1).line("PÓTRENDELÉS", 24).big(0).bold(0);
     k.big(2).bold(1).line(`#${o.no} ${o.eat === "helyben" ? "HELYBEN" : "ELVITEL"}`, 24).big(0).bold(0).center(0);
+    if(o.pre) k.center(1).bold(1).line("*** ELŐRENDELÉS ***").bold(0).center(0);
     if(o.when && o.when !== "asap" && o.src !== "pult") k.big(2).bold(1).line(`ÁTVÉTEL ${o.when}`, 24).big(0).bold(0);
     k.bold(1).line(o.src === "pult" ? "PULTOS RENDELÉS" : "ONLINE RENDELÉS").bold(0).line(`Név: ${o.name || ""}`);
     k.line(`Leadva ${bonHm(o.at)}${o.readyAt ? ` · kész kb. ${o.readyAt}` : o.when && o.when !== "asap" ? ` · átvétel ${o.when}` : ""}`);
@@ -917,7 +922,14 @@ async function loyStamp(id, foods, cof, src, ref){ if(typeof id === "string") id
     db.collection("loyaltylog").add({k, ref: R.k, type:"ref", given: res.refGiven || 0, src, ...by()}).catch(()=>{}); }
   return res; }
 const loyRefMsg = r => r && r.refNew ? ` Ajánlás: az új vevő +${r.refNew} pecsét${r.refGiven ? `, az ajánló +${r.refGiven}` : r.refOver ? " (az ajánló e havi kerete betelt)" : ""}.` : "";
-const webNew = () => (S.web||[]).filter(o => o.status === "new");
+/* előrendelés (zárva tartás alatt leadva, o.pre + o.forDate): csak az átvétel napján, a nyitás előtt 60 perctől „aktív” (jelez, elfogadható) – éjjel nem csenget */
+const BUFE_MSG_PHONE = "+36705550997"; /* erre a számra küld a vevő megerősítő SMS-t / WhatsAppot / Vibert */
+function preActive(o){ if(!o.pre || !o.forDate) return true; const td = today(); if(o.forDate < td) return true; if(o.forDate > td) return false;
+  const h = whDay(S.pub, new Date().getDay()), [fh, fm] = String(h.from || "06:00").split(":").map(Number), n = new Date(); return n.getHours()*60 + n.getMinutes() >= fh*60 + fm - 60; }
+const webNew = () => (S.web||[]).filter(o => o.status === "new" && preActive(o));
+const webPreNew = () => (S.web||[]).filter(o => o.status === "new" && o.pre && !o.parent).sort((a, b) => String(a.forDate).localeCompare(String(b.forDate)) || String(a.when).localeCompare(String(b.when), "hu", {numeric: true}));
+/* megbízható (zöld): visszatérő vásárló, vagy a vevő megerősítette (o.conf); „nem jött el” előzmény → mindig piros */
+const preGreen = o => !((S.phones||{}).noshow||{})[phoneKey(o.phone)] && (o.conf || webTrusted(o.phone));
 const phoneKey = p => String(p||"").replace(/\D/g, "");
 const webTrusted = p => !!(((S.phones||{}).trusted||{})[phoneKey(p)]);
 async function webHash(p){ try{ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pb:" + p)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }catch(e){ return ""; } }
@@ -1079,9 +1091,9 @@ function todoAlarmDue(){ const hm = new Date().toTimeString().slice(0, 5); retur
 function alarmTick(){ try{ if(S.bakery && S.bakery.length) autoArrive(); }catch(e){}
   const now = Date.now(); if(isReadonly() || S.needLogin || !S.me || !meStaff() || S.pinFor){ if(isReadonly()) clearNativeNotifs(); if(S.alarmFor){ S.alarmFor = null; renderAlarm(); } return; } nativeSched();
   const due = dueOrders().filter(o => !(S.snooze[o.id] > now)).sort((a,b)=> pickupTs(a)-pickupTs(b));
-  const wn = webNew().filter(o => !(S.snooze["web-"+o.id] > now));
+  const wn = webNew().filter(o => !o.pre && !(S.snooze["web-"+o.id] > now)), preN = webNew().filter(o => o.pre && !o.parent);
   { const fresh = webNew().filter(o => !webPlayed.has(o.id)); if(fresh.length){ fresh.forEach(o => webPlayed.add(o.id)); if(!S.close) ordPlay(); } }
-  let next = wn.length ? { id: "web-" + wn[0].id } : due[0];
+  let next = wn.length ? { id: "web-" + wn[0].id } : (preN.length && !(S.snooze["pre-" + today()] > now)) ? { id: "pre-" + today() } : due[0];
   const invHere = invNotifyHere();
   if(!next && !isClosed(today()) && vmHere()){ const v = vmPending().find(v => !(S.snooze["vm-" + v.id] > now)); if(v) next = { id: "vm-" + v.id }; }
   if(!next && invHere && invDue() && !(S.snooze[INV_ID()] > now)) next = { id: INV_ID() };
@@ -1093,7 +1105,7 @@ function alarmTick(){ try{ if(S.bakery && S.bakery.length) autoArrive(); }catch(
     if(S.alarmFor !== next.id){ S.alarmFor = next.id; renderAlarm(); }
     if(!next.id.startsWith("web-") && (!lastBeep[next.id] || now - lastBeep[next.id] >= 5*60000 - 1000)){ lastBeep[next.id] = now; beep(); }
   } else if(S.alarmFor){ S.alarmFor = null; renderAlarm(); }
-  document.title = next ? (next.id.startsWith("cash-") ? "⏰ Kasszazárás" : next.id.startsWith("inv-") ? "⏰ Leltár!" : next.id.startsWith("krem-") ? "⏰ Krémleltár!" : next.id.startsWith("bake-") ? "⏰ Pékáru zárás!" : next.id.startsWith("vm-") ? "🌱 Vegán Malac beütés" : next.id.startsWith("todo-") ? "📋 Fontos teendő!" : "⏰ Előrendelés!") : "Büfé CRM";
+  document.title = next ? (next.id.startsWith("cash-") ? "⏰ Kasszazárás" : next.id.startsWith("inv-") ? "⏰ Leltár!" : next.id.startsWith("krem-") ? "⏰ Krémleltár!" : next.id.startsWith("bake-") ? "⏰ Pékáru zárás!" : next.id.startsWith("vm-") ? "🌱 Vegán Malac beütés" : next.id.startsWith("todo-") ? "📋 Fontos teendő!" : next.id.startsWith("pre-") ? "🌙 Előrendelések!" : "⏰ Előrendelés!") : "Büfé CRM";
 }
 /* ---------- native (Android app) notifications: alarms also fire when the app is closed ---------- */
 const LN = () => { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.LocalNotifications; };
@@ -1139,6 +1151,16 @@ function renderAlarm(){
       ${n > 1 ? `<div class="note w">Összesen ${n} új rendelés vár elfogadásra.</div>` : ""}
       <button class="btn pri" data-act="webOpen" data-id="${esc(o.id)}">Megnyitom</button>
     </div></div>`;
+    return;
+  }
+  if(S.alarmFor && S.alarmFor.startsWith("pre-")){ const L = webNew().filter(o => o.pre && !o.parent);
+    if(!L.length){ $("#overlay").innerHTML = ""; return; } const g = L.filter(preGreen).length;
+    $("#overlay").innerHTML = `<div class="alarm" role="alertdialog" aria-labelledby="alT"><div class="box">
+      <span class="label">🌙 Előrendelések</span>
+      <h2 id="alT">${L.length} előrendelés vár elfogadásra</h2>
+      <div class="muted">${g} megbízható${L.length - g ? ` · ${L.length - g} új vásárló – előbb erősítsd meg` : ""}</div>
+      <button class="btn pri" data-act="preGo">Megnyitom</button>
+      <button class="btn ghost" data-act="snooze" data-id="pre-${today()}" data-min="15">15 perc múlva</button></div></div>`;
     return;
   }
   if(S.alarmFor && S.alarmFor.startsWith("todo-")){ const L = todoOpen();
@@ -1451,8 +1473,24 @@ function webMini(o){ const pult = o.src === "pult", adds = (S.web||[]).filter(a 
     ${o.bonErr ? `<span class="pill" style="background:#FBE3DE;color:var(--danger);align-self:flex-start">Bon nem jött ki</span>` : ""}
     <span class="wbmi">${esc(its)}${adds.length ? " + pótrendelés" : ""}</span>
     <span class="wbmf"><span>${o.editedAt ? "✎ " : ""}${pult ? placedHm(o) : "kész " + esc(o.readyAt || "")}</span><span class="grow"></span><b>${ft(grand)}</b></span></button>`; }
+/* 🌙 Előrendelések panel: reggeli érkezéskor egy helyen; zöld = visszatérő / megerősítette → „Mind elfogad”; piros = új vevő → Hívás / SMS / WhatsApp / Viber */
+const preDayTxt = d => d === today() ? "ma" : d === ymd(addDays(new Date(), 1)) ? "holnap" : fmtDay(d).split(",")[0];
+function preMsg(o){ return `Jó napot! Piac Büfé: kaptunk egy előrendelést (#${o.no}) ${preDayTxt(o.forDate)} ${o.when}-ra a nevére. Kérjük, válaszoljon IGEN-nel, ha érvényes. Köszönjük!`; }
+function preView(){ const L = webPreNew(); if(!L.length || isReadonly()) return ""; const act = L.filter(preActive), green = act.filter(preGreen);
+  const waNum = p => String(p || "").replace(/^\+/, "");
+  return `<section class="card prepanel"><div class="row" style="flex-wrap:wrap;gap:8px"><h3 class="grow" style="margin:0">🌙 Előrendelések <span class="muted small">${L.length}</span></h3>
+      ${green.length ? `<button class="btn pri" data-act="preAcceptAll">Mind elfogad (${green.length} megbízható)</button>` : ""}</div>
+    <div class="small muted">Zárva tartás alatt leadott rendelések, átvételi idő szerint. Zöld: visszatérő vásárló vagy megerősítette. Piros: új vásárló – előbb erősítsd meg (hívás vagy üzenet).</div>
+    <div class="list">${L.map(o => { const g = preGreen(o), ns = ((S.phones||{}).noshow||{})[phoneKey(o.phone)], on = preActive(o), ph = String(o.phone || ""), its = (o.items || []).map(r => (r.qty > 1 ? r.qty + "× " : "") + r.name).join(", ");
+      return `<div class="preli ${g ? "ok" : "bad"}"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:baseline"><b class="pretime">${esc(preDayTxt(o.forDate))} ${esc(o.when)}</b><span class="wbno" style="font-size:1.2rem">#${esc(o.no)}</span><b>${esc(o.name)}</b><span class="wbeat ${o.eat==="helyben"?"h":""}">${o.eat==="helyben"?"Helyben":"Elvitel"}</span><span class="grow"></span><b>${ft(o.total||0)}</b></div>
+        <div class="small">${esc(its)}</div>
+        <div class="small" style="font-weight:700;color:${g ? "var(--accent)" : "var(--danger)"}">${ns ? `⚠ Korábban nem jött el (${ns}×) – hívd fel` : o.conf ? `✓ Megerősítve${o.confBy ? " – " + esc(staffName(o.confBy)) : ""}` : g ? "✓ Visszatérő vásárló" : `Új vásárló – nem erősítette meg${o.cc ? ` (kódja: ${esc(o.cc)})` : ""}`}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          ${!g || ns ? `<a class="btn sm ghost" href="tel:${esc(ph)}">📞 Hívás</a><a class="btn sm ghost" href="sms:${esc(ph)}?&body=${encodeURIComponent(preMsg(o))}">SMS</a><a class="btn sm ghost" href="https://wa.me/${esc(waNum(ph))}?text=${encodeURIComponent(preMsg(o))}" target="_blank" rel="noopener">WhatsApp</a><a class="btn sm ghost" href="viber://chat?number=${encodeURIComponent(ph)}&draft=${encodeURIComponent(preMsg(o))}">Viber</a>${!o.conf ? `<button class="btn sm" data-act="preConf" data-id="${esc(o.id)}">✓ Megerősítette</button>` : ""}` : ""}
+          <span class="grow"></span><button class="btn sm ghost" data-act="webReject" data-id="${esc(o.id)}">${S.f.webRej===o.id ? "Biztosan?" : "Elutasít"}</button>
+          ${on ? `<button class="btn sm pri" data-act="preAccept" data-id="${esc(o.id)}">Elfogad</button>` : `<span class="small muted">Elfogadás: ${esc(preDayTxt(o.forDate))} nyitáskor</span>`}</div></div>`; }).join("")}</div></section>`; }
 function webView(){ const ro = isReadonly(), W = S.web||[], pub = S.pub||{}, so = pub.soldOut||{};
-  const col = (t, st, c) => { const os = W.filter(o => o.status === st && !(o.parent && W.some(p => p.id === o.parent))).sort((a,b) => { if(st !== "accepted") return a.at - b.at; const td = ymd(new Date()), sa = a.seqDay === td ? +a.seq || 0 : 0, sb = b.seqDay === td ? +b.seq || 0 : 0;
+  const col = (t, st, c) => { const os = W.filter(o => o.status === st && !(o.parent && W.some(p => p.id === o.parent)) && !(st === "new" && o.pre)).sort((a,b) => { if(st !== "accepted") return a.at - b.at; const td = ymd(new Date()), sa = a.seqDay === td ? +a.seq || 0 : 0, sb = b.seqDay === td ? +b.seq || 0 : 0;
       return sa && sb ? sa - sb : sa ? 1 : sb ? -1 : String(a.readyAt||placedHm(a)).localeCompare(String(b.readyAt||placedHm(b)), "hu", {numeric:true}); });
     const mini = st === "accepted" && !wbBig();
     const body = !os.length ? `<div class="muted small" style="padding:14px 6px;text-align:center">Nincs itt rendelés.</div>`
@@ -1473,6 +1511,7 @@ function webView(){ const ro = isReadonly(), W = S.web||[], pub = S.pub||{}, so 
       <div class="wbtop"><b class="grow">Online rendelés ${pub.paused ? '<span style="color:var(--danger)">szünetel</span>' : '<span style="color:var(--accent)">aktív</span>'}</b><button class="btn sm ${pub.paused?"pri":"ghost"}" data-act="webPause">${pub.paused ? "Újraindítom" : "Szüneteltetem"}</button><a class="btn sm ghost" href="https://piacbufe83.hu/" target="_blank" rel="noopener">Rendelőoldal ↗</a></div>
       ${webHoursView(pub)}
       <div class="wbtop"><span class="small muted" style="font-weight:700">Elérhető most (koppints, ha elfogyott):</span>${WEB_ITEMS.map(([k,n]) => `<button class="wbchip ${so[k]?"off":""}" aria-pressed="${!!so[k]}" data-act="webSold" data-k="${k}">${so[k]?"Elfogyott: ":""}${esc(n)}</button>`).join("")}</div></section>`}
+    ${preView()}
     <div class="wbgrid">${col("Új rendelések","new","#E8890C")}${col("Készül","accepted","var(--accent)")}${col("Kész – átvételre vár","ready","var(--fg)")}</div>
     ${closed.length ? `<section class="card"><b>Ma lezárt: ${closed.length}</b><div class="small muted">${closed.map(o => `#${esc(o.no)} ${esc(o.name)} – ${o.status==="done"?"átadva":o.status==="noshow"?"nem jött el":o.status==="cancelled"?"a vásárló törölte":"elutasítva"}`).join(" · ")}</div></section>` : ""}
   </div>`; }
@@ -3021,7 +3060,15 @@ const A = {
     if(patch) await write("weborders/"+P.id, r => r.update(patch)); toast(patch ? `Hozzáadva – új idő: kb. ${patch.readyAt}` : "Pótrendelés hozzáadva."); },
   async webAddReject(d){ if(S.f.webAddRej !== d.id){ S.f.webAddRej = d.id; return render(); } S.f.webAddRej = null; const a = S.web.find(x=>x.id===d.id); if(a) a.status = "rejected"; render();
     await write("weborders/"+d.id, r => r.update({status:"rejected", rejectedBy:S.me})); },
-  webPick(d){ S.f.webPick = d.id; render(); }, webPickNo(){ S.f.webPick = null; render(); },
+  webPick(d){ { const o = (S.web||[]).find(x => x.id === d.id); if(o && o.pre) return A.preAccept(d); }
+    S.f.webPick = d.id; render(); }, webPickNo(){ S.f.webPick = null; render(); },
+  preGo(){ S.snooze["pre-" + today()] = Date.now() + 20*60000; lastBeep["pre-" + today()] = 0; S.alarmFor = null; renderAlarm(); S.tab = "order"; S.sub = null; S.webCtl = false; render(); },
+  async preConf(d){ const o = (S.web||[]).find(x => x.id === d.id); if(!o) return; o.conf = true; o.confBy = S.me; render(); await write("weborders/" + o.id, r => r.update({conf: true, confBy: S.me, confAt: Date.now()})); toast(`#${o.no} megerősítve.`); },
+  async preAccept(d){ const o = (S.web||[]).find(x => x.id === d.id); if(!o || o.status !== "new") return; if(!preActive(o)) return toast("Az előrendelést az átvétel napján, nyitáskor lehet elfogadni.");
+    o.status = "accepted"; o.readyAt = o.when; render(); const seq = await seqNext(), seqDay = ymd(new Date()); o.seq = seq; o.seqDay = seqDay;
+    const [hh, mm] = String(o.when || "").split(":").map(Number), t = new Date(); t.setHours(hh || 0, mm || 0, 0, 0); const mins = Math.max(0, Math.round((t - Date.now()) / 60000));
+    await write("weborders/" + o.id, r => r.update({status: "accepted", mins, readyAt: o.when, acceptedAt: Date.now(), acceptedBy: S.me, seq, seqDay})); },
+  async preAcceptAll(){ const L = webPreNew().filter(o => preActive(o) && preGreen(o)); for(const o of L) await A.preAccept({id: o.id}); if(L.length) toast(`${L.length} előrendelés elfogadva – a bonok átvételi sorrendben jönnek.`, 5000); },
   async webAccept(d){ const m = +d.m, t = new Date(Date.now() + m*60000), readyAt = t.getHours() + ":" + pad(t.getMinutes()); S.f.webPick = null;
     const o = S.web.find(x=>x.id===d.id); if(o){ o.status = "accepted"; o.readyAt = readyAt; o.mins = m; } render();
     const seq = await seqNext(), seqDay = ymd(new Date()); if(o){ o.seq = seq; o.seqDay = seqDay; }
@@ -3766,7 +3813,10 @@ function wire(){
   db.collection("items").onSnapshot(q => { const all = q.docs.map(x=>({id:x.id, ...x.data()})); S.items = all.filter(x => !x.whOnly); S.whItems = all.filter(x => x.whOnly); render(); seedItems(); }, err);
   if(BACKEND==="fb"){
     const d0 = new Date(); d0.setHours(0,0,0,0);
-    db.collection("weborders").where("at", ">=", d0.getTime()).orderBy("at", "asc").onSnapshot(q => { const had = new Set((S.web||[]).map(o=>o.id)), wasNew = new Set((S.web||[]).filter(o=>o.status==="new").map(o=>o.id)); S.web = q.docs.map(x=>({id:x.id, ...x.data()}));
+    const mergeWeb = () => { const ids = new Set((S.webMain||[]).map(o => o.id)); return [...(S.webMain||[]), ...(S.webPre||[]).filter(o => !ids.has(o.id))]; };
+    /* előrendelések: korábban leadva, mai vagy későbbi átvételre (a napi lekérdezés csak a ma leadottakat látja) */
+    db.collection("weborders").where("forDate", ">=", today()).onSnapshot(q => { S.webPre = q.docs.map(x => ({id: x.id, ...x.data()})); S.web = mergeWeb(); if(webLoaded){ render(); alarmTick(); bonAuto(); } }, err);
+    db.collection("weborders").where("at", ">=", d0.getTime()).orderBy("at", "asc").onSnapshot(q => { const had = new Set((S.web||[]).map(o=>o.id)), wasNew = new Set((S.web||[]).filter(o=>o.status==="new").map(o=>o.id)); S.webMain = q.docs.map(x=>({id:x.id, ...x.data()})); S.web = mergeWeb();
       if(webLoaded) S.web.filter(o => o.status === "cancelled" && wasNew.has(o.id)).forEach(o => toast(`#${o.no}${o.parent?" pótrendelését":""} a vásárló törölte.`, 6000));
       if(webLoaded && S.web.some(o => o.status === "new" && !had.has(o.id))) alarmTick(); webLoaded = true; render(); bonAuto(); }, err);
     db.doc("public/menu").onSnapshot(s => { S.pub = s.exists ? (s.data()||{}) : {}; pubSync(); if(S.tab==="order") render(); }, err);

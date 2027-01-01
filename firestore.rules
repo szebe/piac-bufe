@@ -43,7 +43,7 @@ service cloud.firestore {
         && (!("ref" in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.matches("^([0-9]{4}|\\+36(20|30|31|50|70)[0-9]{7})$")));
     }
     function validOrder(d) {
-      return d.keys().hasOnly(["no", "at", "name", "phone", "eat", "when", "items", "total", "qtyTotal", "status", "parent", "loyal", "ref"])
+      return d.keys().hasOnly(["no", "at", "name", "phone", "eat", "when", "items", "total", "qtyTotal", "status", "parent", "loyal", "ref", "pre", "forDate", "cc"])
         && d.keys().hasAll(["no", "at", "name", "phone", "eat", "when", "items", "total", "qtyTotal", "status"])
         && d.status == "new"
         && d.no is string && d.no.size() <= 4
@@ -57,6 +57,9 @@ service cloud.firestore {
         && d.total is int && d.total > 0 && d.total <= 30000
         && (!("loyal" in d) || d.loyal is bool)
         && (!("ref" in d) || (d.ref is string && d.ref.matches("^([0-9]{4}|\\+36(20|30|31|50|70)[0-9]{7})$")))
+        && (!("pre" in d) || d.pre is bool)
+        && (!("forDate" in d) || (d.forDate is string && d.forDate.matches("^20[0-9]{2}-[0-9]{2}-[0-9]{2}$")))
+        && (!("cc" in d) || (d.cc is string && d.cc.matches("^[0-9]{4}$")))
         && (!("parent" in d) || validParent(d));
     }
     // pótrendelés: csak még nyitott (új vagy elfogadott) saját rendeléshez, ugyanarról a számról
