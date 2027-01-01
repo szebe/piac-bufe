@@ -186,7 +186,9 @@ const PHONE = "+36705550997", PHONE_TXT = "+36 70 555 0997", MAX_QTY = 10;
 const DEF_H = {on: true, from: "06:00", last: "10:50", to: "11:00"};
 const toMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); return m ? (+m[1])*60 + (+m[2]) : 0; };
 const hTxt = t => String(t || "").replace(/^0(\d)/, "$1");
-function dayH(d){ return Object.assign({}, DEF_H, ((S.pub || {}).hours || {})[d.getDay()] || {}); }
+/* alap nyitás (átvétel ettől): hétfő, szerda, csütörtök 6:30; a többi nap (piaci nap) 5:30 – az appban felülírható */
+const DEF_FROM = d => [1, 3, 4].includes(d) ? "06:30" : "05:30";
+function dayH(d){ return Object.assign({}, DEF_H, {from: DEF_FROM(d.getDay())}, ((S.pub || {}).hours || {})[d.getDay()] || {}); }
 function openDay(d){ return dayH(d).on !== false && !((S.pub || {}).closed || []).includes(ymd(d)); }
 function todayTxt(){ const d = new Date(), h = dayH(d); return openDay(d) ? `nyitva ma ${hTxt(h.from)}–${hTxt(h.to)}` : "ma zárva"; }
 /*@menu*/

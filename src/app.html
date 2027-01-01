@@ -1518,7 +1518,8 @@ function webView(){ const ro = isReadonly(), W = S.web||[], pub = S.pub||{}, so 
 async function webCloseAdds(pid, st){ for(const a of (S.web||[]).filter(x => x.parent === pid && x.status !== "rejected" && x.status !== "cancelled" && x.status !== st)){ a.status = st === "done" && a.status === "new" ? "rejected" : st; await write("weborders/"+a.id, r => r.update({status: a.status})).catch(()=>{}); } }
 /* online rendelési idő naponként (public/menu.hours, 0 = vasárnap); a rendelőoldal ebből dolgozik */
 const WH_DEF = {on: true, from: "06:00", last: "10:50", to: "11:00"}, WH_DAYS = [1, 2, 3, 4, 5, 6, 0], WH_NAMES = ["Vasárnap", "Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat"];
-const whDay = (pub, d) => Object.assign({}, WH_DEF, ((pub || {}).hours || {})[d] || {});
+const WH_FROM = d => [1, 3, 4].includes(d) ? "06:30" : "05:30"; /* alap nyitás: hétfő, szerda, csütörtök 6:30; piaci napokon 5:30 */
+const whDay = (pub, d) => Object.assign({}, WH_DEF, {from: WH_FROM(d)}, ((pub || {}).hours || {})[d] || {});
 const whT = t => String(t || "").replace(/^0(\d)/, "$1");
 function webHoursView(pub){ const can = isAdmin() || isOwnerish(), td = new Date().getDay();
   const sum = WH_DAYS.map(d => { const h = whDay(pub, d); return `<span style="${d === td ? "font-weight:800" : ""}">${WH_NAMES[d].slice(0, 3)} ${h.on === false ? "zárva" : `${whT(h.from)}–${whT(h.last)}`}</span>`; }).join(" · ");
