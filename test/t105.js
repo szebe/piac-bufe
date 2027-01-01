@@ -28,7 +28,8 @@ await c.evaluate(()=>{ S.pub = {hours: {5: {on:true, from:'06:00', last:'08:00',
 await c.waitForTimeout(200);
 ok(/Előrendelés: holnap/.test(await c.textContent('body')) && !(await c.$('[data-act=when]')) && /Előrendelés leadása/.test(await c.textContent('.foot')), 'kosár: csak időpont választható, „Előrendelés leadása”');
 await c.click('[data-act=submit]'); await c.waitForTimeout(200);
-ok(/Válaszd ki, hánykor jössz érte/.test(await c.textContent('body')), 'átvételi idő kötelező');
+ok(/Válaszd ki, hánykor jössz érte/.test(await c.textContent('body')) && !!(await c.$('#sec-pre.need.shake')), 'átvételi idő kötelező – látványos jelzés (keret + rázás), mint az elvitel/helyben');
+await c.fill('#time', '07:45'); await c.waitForTimeout(150); ok(!(await c.$('#sec-pre.need')), 'idő kiválasztásakor a jelzés eltűnik');
 await c.fill('#time', '12:00'); await c.click('[data-act=submit]'); await c.waitForTimeout(200);
 ok(/7:00 és 11:00 között/.test(await c.textContent('body')), 'a nyitvatartáson kívüli idő hibás');
 await c.fill('#time', '07:30'); await c.click('[data-act=submit]'); await c.waitForTimeout(500);
