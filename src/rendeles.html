@@ -142,7 +142,7 @@ h3 small{font-weight:500;color:var(--muted);font-size:13px}
 .hours::before,.hours::after{content:"";flex:1;height:2px;background:#FFF4E2;opacity:.85}
 .pillx{margin:0 auto;width:max-content;max-width:calc(100% - 32px);background:var(--cream);color:var(--burg2);border-radius:999px;padding:6px 22px;font-family:Oswald,'Arial Narrow',sans-serif;font-weight:700;font-style:italic;font-size:19px;text-align:center}
 .hdr .pad{height:14px}
-.hero{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#3a1c14}
+.hero{display:block;width:100%;aspect-ratio:822/511;object-fit:cover;object-position:top center;background:#3a1c14}
 .pimg{position:relative;overflow:hidden;aspect-ratio:3/2;background:var(--soft)}.pimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .pimg .inr{animation:pinr .5s cubic-bezier(.22,.9,.3,1) both}.pimg .outl{animation:poutl .5s cubic-bezier(.22,.9,.3,1) both}.pimg .inl{animation:pinl .5s cubic-bezier(.22,.9,.3,1) both}.pimg .outr{animation:poutr .5s cubic-bezier(.22,.9,.3,1) both}
 @keyframes pinr{from{transform:translateX(100%)}to{transform:none}}@keyframes poutl{from{transform:none}to{transform:translateX(-100%)}}@keyframes pinl{from{transform:translateX(-100%)}to{transform:none}}@keyframes poutr{from{transform:none}to{transform:translateX(100%)}}
@@ -375,7 +375,7 @@ function menuView(){
       <button class="hbtn r" data-act="cart" aria-label="Kosár${q ? `, ${q} tétel` : ""}">${CART_ICO}${q ? `<span class="cnt">${q}</span>` : ""}</button></div>
     <div class="hours">Cegléd • ${esc(hoursTxt())}</div>
     <div class="pillx">Előrendelés – fizetés a pultnál</div><div class="pad"></div></header>
-  ${!S.addFor ? `<img class="hero" src="img/hero.jpg" alt="A piac ízei. 1983 óta. – sajtos melegszendvics és tea Piac Büfé bögrében">` : ""}
+  ${!S.addFor ? `<img class="hero" src="img/hero-2.jpg" alt="A piac ízei. 1983 óta. – sajtos melegszendvics és tea Piac Büfé bögrében">` : ""}
   <main class="body" style="gap:12px;padding-top:14px">
     ${S.addFor && S.order ? `<div class="note w" role="status" style="align-items:center">${svg('<path d="M12 5v14M5 12h14"/>',22,"currentColor",2.2)}<span style="flex:1"><b>Bővíted a #${esc(S.order.no)} rendelést.</b><br>Válaszd ki, mit kérsz még – a végén csak az új tételeket küldjük el.</span><button class="btn2" style="width:auto;min-height:40px;padding:0 12px;font-size:14px" data-act="addCancel">Mégse</button></div>` : ""}
     ${active && !S.addFor ? `<button class="note g" style="border:0;text-align:left;width:100%;cursor:pointer" data-act="showStatus">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',22,"currentColor",1.9)}<span><b>Folyamatban lévő rendelésed: #${esc(S.order.no)}</b><br>Koppints az állapotához.</span></button>` : ""}
